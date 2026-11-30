@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5560">
+<title>Reconnect Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm but serious: a real social app for young people in treatment
+   IDEA a shipped mobile app from the We Are All Pepe programme, in the leaflet's teal + pink
+   PICTURE the app itself: full-screen on phones, inside a device frame on laptops/projector
+   COLOUR white app ground, deep teal #0f5560 leading, pink #ec4d7f accent, warm yellow for small highlights
+   TYPE Poppins (leaflet's face) for display + Inter for text
+   LAYOUT phone: app fills screen with bottom tab bar; laptop: teal stage, intro text left, device right */
+:root{color-scheme:light;
+--teal:#0f5560;--teal2:#1b7681;--tealS:#e2eff0;--pink:#ec4d7f;--pinkS:#fde6ee;--yel:#e8a92a;--navy:#34478c;
+--ink:#10292e;--mut:#5b7277;--line:#e1e9ea;--bg:#ffffff;--surf:#f3f7f7;
+--fd:'Poppins',system-ui,sans-serif;--ft:'Inter',system-ui,sans-serif;--sb:0px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--teal);color:var(--ink);font:15px/1.5 var(--ft);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,textarea{font:16px var(--ft);color:var(--ink)}
+h1,h2,h3,h4{font-family:var(--fd);margin:0;letter-spacing:-.01em;line-height:1.15}
+p{margin:0}
+#stage{height:100%;position:relative}
+.intro{display:none}
+#phone{position:fixed;inset:0;background:var(--bg);overflow:clip}
+#screen{overflow:clip}
+.sbar{display:none}
+#screen,#panel,#sheet,#match,#tour{position:absolute;left:0;right:0;bottom:0;top:var(--sb)}
+#screen{z-index:1}
+@media(min-width:700px){
+ body{background:var(--teal)}
+ #stage{display:flex;align-items:center;justify-content:center;gap:6vw;padding:24px}
+ #stage::before,#stage::after{content:"";position:fixed;border-radius:50%;pointer-events:none}
+ #stage::before{width:520px;height:520px;right:-140px;top:-180px;background:rgba(255,255,255,.07)}
+ #stage::after{width:380px;height:380px;left:-120px;bottom:-140px;background:rgba(236,77,127,.25)}
+ #phone{position:relative;inset:auto;width:390px;height:min(844px,calc(100vh - 48px));border-radius:46px;border:10px solid #072d33;box-shadow:0 30px 80px rgba(0,0,0,.35);flex:none;z-index:2;--sb:40px}
+ .sbar{display:flex;position:absolute;top:0;left:0;right:0;height:40px;align-items:center;justify-content:space-between;padding:0 26px;font:600 14px var(--ft);z-index:40;background:var(--sbg,var(--bg));color:var(--sfg,var(--ink))}
+ .sbar i{display:inline-block;width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+ .sbar i::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1px}
+}
+@media(min-width:1000px){.intro{display:block;color:#fff;max-width:400px;z-index:2}
+ .intro h1{font-size:52px;font-weight:700;letter-spacing:-.02em;margin:18px 0 12px}
+ .intro p{font-size:17px;color:#cfe5e7;margin-bottom:14px}
+ .intro ul{padding:0;margin:22px 0 0;list-style:none;display:grid;gap:10px}
+ .intro li{display:flex;gap:10px;align-items:center;color:#e9f4f5}
+ .intro li b{width:28px;height:28px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font:600 13px var(--fd);flex:none}
+ .intro small{display:block;margin-top:26px;color:#9cc6ca}}
+
+/* shared */
+.av{width:var(--s);height:var(--s);border-radius:50%;background:var(--c);position:relative;overflow:hidden;display:inline-grid;place-items:center;flex:none;color:#fff;font:600 calc(var(--s)*.38)/1 var(--fd)}
+.av.lt{color:#2a2104}
+.av i{position:absolute}
+.av .s0{width:75%;height:75%;border-radius:50%;background:rgba(255,255,255,.22);right:-22%;bottom:-22%}
+.av .s1{width:70%;height:70%;background:rgba(255,255,255,.2);left:-18%;bottom:-30%;transform:rotate(45deg)}
+.av .s2{width:130%;height:60%;border-radius:0 0 50% 50%;background:rgba(0,0,0,.13);top:-22%;left:-15%}
+.av b{position:relative;font-weight:600}
+.av.anon{background:#c9d6d8;color:#40575c}
+.ring{padding:3px;border-radius:50%;background:var(--r,var(--line));display:inline-grid}
+.ring .av{box-shadow:0 0 0 2.5px #fff}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:var(--surf);border:1px solid var(--line);font:500 14px var(--ft);white-space:nowrap}
+.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips.row::-webkit-scrollbar{display:none}
+.chips.row>*{flex:none}
+.chips.row{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font:500 13px var(--ft);background:var(--tealS);color:var(--teal)}
+.tag.p{background:var(--pinkS);color:#b8275a}
+.tag.y{background:#fdf1d6;color:#7a5608}
+.tag.n{background:#e6eaf6;color:var(--navy)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:14px;font:600 15px var(--fd);background:var(--teal);color:#fff}
+.btn.pink{background:var(--pink)}
+.btn.ghost{background:var(--surf);color:var(--teal);border:1px solid var(--line)}
+.btn.line{background:transparent;border:1.5px solid rgba(255,255,255,.7);color:#fff}
+.btn.w{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:active{transform:scale(.98)}
+.ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--surf);color:var(--teal)}
+.ib.dark{background:var(--teal);color:#fff}
+.mut{color:var(--mut)}
+.small{font-size:13px}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--tealS);color:var(--teal);font-size:14px}
+.note svg{flex:none;margin-top:1px}
+.note.pk{background:var(--pinkS);color:#a22050}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font:600 14px var(--fd)}
+.inp{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;outline:none}
+.inp:focus{border-color:var(--teal2)}
+textarea.inp{resize:none;min-height:110px;line-height:1.5}
+.sw{width:46px;height:28px;border-radius:999px;background:#cfdadc;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on{background:var(--teal2)}
+.sw.on::after{transform:translateX(18px)}
+.empty{text-align:center;padding:36px 20px;display:grid;gap:10px;justify-items:center}
+.empty .blob{width:84px;height:84px;border-radius:50%;background:var(--tealS);display:grid;place-items:center;color:var(--teal);position:relative}
+.empty .blob::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:var(--pink);right:-4px;top:-2px}
+
+/* welcome */
+.wel{height:100%;background:var(--teal);color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 40px) 26px calc(env(safe-area-inset-bottom,0px) + 28px)}
+.wel .c1,.wel .c2,.wel .c3{position:absolute;border-radius:50%}
+.wel .c1{width:330px;height:330px;right:-120px;top:-90px;background:rgba(255,255,255,.07)}
+.wel .c2{width:220px;height:220px;left:-110px;top:60%;background:rgba(236,77,127,.85)}
+.wel .c3{width:120px;height:120px;right:-40px;top:58%;border:2px solid rgba(255,255,255,.25)}
+.wel .dots{position:absolute;right:40px;top:120px;display:grid;grid-template-columns:repeat(5,8px);gap:10px}
+.wel .dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.4)}
+.wel .top{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center}
+.wel h1{font-size:44px;font-weight:700;letter-spacing:-.02em;margin:18px 0 10px}
+.wel .tl{font-size:18px;color:#d6ecee;max-width:300px}
+.wel .tl b{color:#ffb3cb;font-weight:600}
+.wel .feat{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.wel .feat span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px}
+.wel .bot{position:relative;display:grid;gap:10px}
+.wel .bot .btn{min-height:52px;font-size:16px}
+.wel .bot .btn.white{background:#fff;color:var(--teal)}
+.wel .bot small{text-align:center;color:#a8d0d4;font-size:13px;margin-top:6px}
+
+/* app shell */
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 10px;background:var(--bg)}
+.hd h2{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.hd .lg{display:flex;align-items:center;gap:8px}
+.view{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 16px 24px;scroll-behavior:auto}
+.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:#fff;padding:6px 4px calc(env(safe-area-inset-bottom,0px) + 6px)}
+.nav button{display:grid;justify-items:center;gap:2px;padding:6px 0;color:#8aa0a4;font:500 12px var(--ft);position:relative}
+.nav button.on{color:var(--teal)}
+.nav button.on::before{content:"";position:absolute;top:-7px;width:26px;height:3px;border-radius:0 0 3px 3px;background:var(--pink)}
+.nav .bd{position:absolute;top:3px;right:calc(50% - 18px);min-width:17px;height:17px;border-radius:9px;background:var(--pink);color:#fff;font:600 11px/17px var(--ft);padding:0 4px}
+
+/* home */
+.prompt{border-radius:20px;background:var(--teal);color:#fff;padding:18px;position:relative;overflow:hidden;margin:4px 0 14px}
+.prompt::after{content:"";position:absolute;width:130px;height:130px;border-radius:50%;background:var(--pink);right:-50px;bottom:-60px;opacity:.9}
+.prompt::before{content:"";position:absolute;width:70px;height:70px;border-radius:50%;border:2px solid rgba(255,255,255,.25);right:50px;top:-26px}
+.prompt small{color:#a9d3d7;font-size:13px}
+.prompt h3{font-size:18px;font-weight:600;margin:4px 0 12px;max-width:80%;position:relative;z-index:1}
+.prompt button{position:relative;z-index:1;background:#fff;color:var(--teal);padding:8px 14px;border-radius:999px;font:600 14px var(--fd)}
+.post{border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px;background:#fff}
+.post.mine{border-color:#9fcdd1;background:#f7fbfb}
+.ph{display:flex;align-items:center;gap:10px}
+.ph .who{flex:1;line-height:1.25}
+.ph .who b{font:600 15px var(--fd);display:block}
+.ph .who span{font-size:13px;color:var(--mut)}
+.ph .ib{width:34px;height:34px;background:transparent;color:var(--mut)}
+.post .tx{margin:10px 0 12px;font-size:15.5px}
+.pf{display:flex;gap:6px;flex-wrap:wrap}
+.pf button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:var(--surf);font:500 13.5px var(--ft);color:var(--mut)}
+.pf button.on{background:var(--pinkS);color:#b8275a}
+.pf button.on.rl{background:var(--tealS);color:var(--teal)}
+.modline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:14px 2px 0}
+.modline button{color:var(--teal2);font-weight:600;text-decoration:underline}
+
+/* connect */
+.cv{display:flex;flex-direction:column;min-height:100%;padding-bottom:6px}
+.fbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.fbar .chips{flex:1}
+.stack{position:relative;flex:1;min-height:420px}
+.card{position:absolute;inset:0;border-radius:24px;background:#fff;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 24px rgba(15,85,96,.12);touch-action:none;user-select:none;transition:transform .35s ease,opacity .35s}
+.card.under{transform:scale(.95) translateY(12px);opacity:.7;box-shadow:none}
+.card.drag{transition:none}
+.art{position:relative;flex:0 0 44%;min-height:150px;background:var(--c);overflow:hidden;display:grid;place-items:center}
+.art>svg{position:absolute;inset:0;width:100%;height:100%}
+.art .big{position:relative;width:96px;height:96px;border-radius:50%;background:#fff;display:grid;place-items:center;font:700 40px var(--fd);color:var(--c);box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.art .ver{position:absolute;left:12px;top:12px;display:inline-flex;gap:5px;align-items:center;background:rgba(255,255,255,.92);color:var(--teal);padding:5px 10px;border-radius:999px;font:600 13px var(--ft)}
+.art .more{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--ink)}
+.stamp{position:absolute;top:22px;padding:6px 14px;border-radius:10px;font:700 20px var(--fd);border:3px solid;opacity:0;transform:rotate(-12deg);z-index:2;background:rgba(255,255,255,.9)}
+.stamp.yes{left:18px;color:var(--teal2)}
+.stamp.no{right:18px;color:var(--pink);transform:rotate(12deg)}
+.cb{padding:14px 16px 16px;display:grid;gap:8px;align-content:start;overflow:hidden}
+.cb h3{font-size:24px;font-weight:700}
+.cb .meta{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px;flex-wrap:wrap}
+.cb .bio{font-size:15px}
+.cb .lk{font-size:14px;color:var(--mut)}
+.cb .lk b{color:var(--pink);font-weight:600}
+.cact{display:flex;justify-content:center;align-items:center;gap:16px;padding-top:14px}
+.cact .ib{width:60px;height:60px;background:#fff;border:1.5px solid var(--line);color:var(--pink);box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.cact .btn{min-height:60px;border-radius:999px;padding:0 28px;font-size:16px}
+.paused{border-radius:22px;background:var(--tealS);padding:26px 20px;text-align:center;display:grid;gap:10px;justify-items:center;margin-top:10px}
+.rng{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
+.rng b{font:600 15px var(--fd);min-width:24px;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:var(--tealS);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--teal);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--teal);border:3px solid #fff}
+.fsec{margin:18px 0 8px;font:600 15px var(--fd)}
+
+/* match */
+#match{z-index:15;background:var(--teal);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px;overflow:hidden}
+#match[hidden]{display:none!important}
+#match::before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;background:rgba(236,77,127,.85);left:-120px;bottom:-110px}
+#match::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;border:2px solid rgba(255,255,255,.2);right:-50px;top:40px}
+#match>*{position:relative;z-index:1}
+.pair{display:flex;margin-bottom:10px}
+.pair .av{box-shadow:0 0 0 5px var(--teal)}
+.pair .av+.av{margin-left:-22px}
+#match h2{font-size:34px;font-weight:700}
+#match p{color:#d6ecee;max-width:290px}
+#match .btn{width:100%;max-width:300px}
+#match .btn.white{background:#fff;color:var(--teal)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+#match .pair{animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+
+/* activities */
+.act{border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px;display:grid;gap:10px;background:#fff}
+.act.go{border-color:#9fcdd1;background:#f6fbfb}
+.ah{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.dt{width:56px;border-radius:14px;background:var(--teal);color:#fff;text-align:center;padding:7px 0 8px;line-height:1.05}
+.dt small{display:block;font:500 12px var(--ft);color:#a9d3d7}
+.dt b{display:block;font:700 22px var(--fd)}
+.dt.pk{background:var(--pink)}
+.dt.pk small{color:#ffd3e1}
+.dt.ny{background:var(--navy)}
+.dt.ny small{color:#c7d0ee}
+.ah h3{font-size:17px;font-weight:600;margin-bottom:4px}
+.am{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13.5px;color:var(--mut)}
+.am span{display:inline-flex;align-items:center;gap:4px}
+.act .ds{font-size:14.5px}
+.att{display:flex;align-items:center;gap:10px}
+.faces{display:flex}
+.faces .av{box-shadow:0 0 0 2px #fff}
+.faces .av+.av{margin-left:-9px}
+.att span{font-size:13.5px;color:var(--mut)}
+.att span b{color:var(--ink)}
+.ab{display:flex;gap:8px;flex-wrap:wrap}
+.ab .btn{min-height:40px;padding:0 15px;font-size:14px;border-radius:12px}
+.ab .btn.done{background:var(--tealS);color:var(--teal)}
+.lock{font-size:13.5px;color:var(--mut);display:inline-flex;gap:6px;align-items:center}
+
+/* chats */
+.stories{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 14px;margin:0 -16px;padding-left:16px;padding-right:16px}
+.stories::-webkit-scrollbar{display:none}
+.st{width:78px;flex:none;display:grid;justify-items:center;gap:4px;text-align:center}
+.st b{font:600 13px var(--fd)}
+.st span{font-size:12px;line-height:1.25;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st .add{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;border:2px solid #fff}
+.st .rw{position:relative}
+.crow{display:flex;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.crow .t{flex:1;line-height:1.3}
+.crow .t b{font:600 15.5px var(--fd);display:flex;justify-content:space-between;gap:8px}
+.crow .t b small{font:400 12.5px var(--ft);color:var(--mut);white-space:nowrap}
+.crow .t span{font-size:14px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.crow .t span.un{color:var(--ink);font-weight:600}
+.dotw{position:relative;display:inline-grid}
+.dotw i{position:absolute;right:0;bottom:0;width:14px;height:14px;border-radius:50%;background:var(--d);border:2.5px solid #fff}
+.sec{font:600 14px var(--fd);color:var(--mut);margin:16px 2px 4px}
+#panel{z-index:5;background:#fff;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;transform:translateX(100%);transition:transform .28s ease}
+#panel.open{transform:none}
+.ch{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;border-bottom:1px solid var(--line)}
+.ch .t{flex:1;line-height:1.25}
+.ch .t b{font:600 16px var(--fd);display:block}
+.ch .t span{font-size:13px;color:var(--mut);display:inline-flex;gap:5px;align-items:center}
+.ch .t span i{width:8px;height:8px;border-radius:50%;background:var(--d)}
+.ch .ib{background:transparent;color:var(--ink)}
+.tip{margin:10px 14px 0;font-size:13px}
+.msgs{overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:78%;padding:9px 13px;border-radius:18px;font-size:15px;line-height:1.4;background:var(--surf);align-self:flex-start;border-bottom-left-radius:6px;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--teal);color:#fff;border-bottom-left-radius:18px;border-bottom-right-radius:6px}
+.m.sys{align-self:center;background:transparent;color:var(--mut);font-size:13px;text-align:center;max-width:90%}
+.typing{display:inline-flex;gap:4px}
+.typing i{width:7px;height:7px;border-radius:50%;background:#9fb3b6;animation:bl 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{50%{opacity:.3}}
+.comp{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line)}
+.comp .inp{border-radius:999px;padding:10px 16px}
+.comp .ib{flex:none;background:var(--pink);color:#fff;width:44px;height:44px}
+
+/* profile */
+.pband{margin:0 -16px;padding:18px 16px 22px;background:var(--teal);color:#fff;position:relative;overflow:hidden;display:grid;justify-items:center;text-align:center;gap:6px}
+.pband::before{content:"";position:absolute;width:200px;height:200px;border-radius:50%;background:rgba(236,77,127,.8);right:-80px;top:-90px}
+.pband::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.2);left:-30px;bottom:-40px}
+.pband>*{position:relative;z-index:1}
+.pband .av{box-shadow:0 0 0 4px rgba(255,255,255,.9)}
+.pband h3{font-size:24px;font-weight:700;margin-top:6px}
+.pband .vf{display:inline-flex;gap:5px;align-items:center;font-size:13.5px;color:#cde7e9}
+.spill{display:inline-flex;align-items:center;gap:7px;background:#fff;color:var(--ink);border-radius:999px;padding:6px 13px;font:500 14px var(--ft);margin-top:6px}
+.spill i{width:9px;height:9px;border-radius:50%;background:var(--d)}
+.pcard{border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;display:grid;gap:8px}
+.pcard h4{font-size:14px;color:var(--mut);font-weight:600}
+.menu{margin-top:14px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border-bottom:1px solid var(--line);text-align:left}
+.menu button:last-child{border-bottom:0}
+.menu .mi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--tealS);color:var(--teal);flex:none}
+.menu .mi.pk{background:var(--pinkS);color:var(--pink)}
+.menu .mi.y{background:#fdf1d6;color:#a57510}
+.menu .mi.n{background:#e6eaf6;color:var(--navy)}
+.menu .t{flex:1;line-height:1.3}
+.menu .t b{font:600 15px var(--fd);display:block}
+.menu .t span{font-size:13px;color:var(--mut)}
+.menu .cv2{color:#a6b7ba}
+.rest{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#fdf1d6;color:#6b4c07;margin-top:14px;font-size:14px}
+
+/* sheet */
+#sheet{z-index:10;pointer-events:none}
+#sheet .bk{position:absolute;inset:0;background:rgba(6,30,34,.45);opacity:0;transition:opacity .25s}
+#sheet .pn{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:#fff;border-radius:24px 24px 0 0;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column}
+#sheet.open{pointer-events:auto}
+#sheet.open .bk{opacity:1}
+#sheet.open .pn{transform:none}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px;position:relative}
+.sh::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:4px;border-radius:2px;background:#d3dfe0;transform:translateX(-50%)}
+.sh h3{font-size:20px;font-weight:700;padding-top:10px}
+.sh .ib{width:36px;height:36px;margin-top:8px}
+.sb{overflow-y:auto;padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 20px)}
+.opt{display:flex;align-items:center;gap:12px;width:100%;padding:13px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.opt:last-child{border-bottom:0}
+.opt .t{flex:1}
+.opt .t span{display:block;font-size:13px;color:var(--mut)}
+.opt .dt2{width:12px;height:12px;border-radius:50%;background:var(--d);flex:none}
+.opt.sel{color:var(--teal);font-weight:600}
+.cm{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cm b{font:600 14px var(--fd)}
+.cm small{color:var(--mut);margin-left:6px}
+.cm p{font-size:14.5px}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.res b{font:600 15px var(--fd);display:block}
+.res p{font-size:14px;color:var(--mut)}
+.urgent{margin-top:14px;padding:12px 14px;border-radius:14px;background:#fde3e3;color:#8c1d1d;font-size:14px}
+.rules{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14.5px}
+.gh{font:600 16px var(--fd);margin:18px 0 8px}
+
+/* diary */
+.moods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.moods button{display:grid;justify-items:center;gap:4px;padding:8px 0;border-radius:14px;border:1.5px solid transparent;font-size:12.5px;color:var(--mut)}
+.moods button.on{border-color:var(--teal2);background:var(--tealS);color:var(--teal)}
+.calh{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}
+.calh b{font:600 16px var(--fd)}
+.calh .ib{width:34px;height:34px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .wd{font-size:12px;color:var(--mut);padding-bottom:2px}
+.cal .d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:13px;color:var(--mut);background:var(--surf);position:relative}
+.cal .d.has{background:transparent}
+.cal .d.td{box-shadow:inset 0 0 0 2px var(--pink);color:var(--ink);font-weight:600}
+.cal .d svg{width:82%;height:82%}
+.cal .d.has span{position:absolute;bottom:-1px;right:2px;font-size:10px;color:var(--mut)}
+.de{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.de b{font:600 14px var(--fd)}
+.de p{font-size:14.5px}
+.lockline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-bottom:10px}
+
+/* register */
+.reg{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff}
+.rh{padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 8px;display:grid;gap:12px}
+.rh .row{display:flex;align-items:center;gap:10px}
+.prog{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.prog i{height:5px;border-radius:3px;background:var(--line)}
+.prog i.on{background:var(--pink)}
+.rb{overflow-y:auto;padding:8px 18px 18px}
+.rb h2{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+.rb>p{color:var(--mut);margin-bottom:18px}
+.rf{padding:12px 18px calc(env(safe-area-inset-bottom,0px) + 16px);border-top:1px solid var(--line)}
+.err{color:#c0244f;font-size:14px;margin-top:-6px;margin-bottom:12px}
+.cols{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 16px}
+.cols button{border-radius:50%;padding:3px;border:2px solid transparent}
+.cols button.on{border-color:var(--ink)}
+.idc{border-radius:18px;border:1.5px dashed #b9cfd2;padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin:14px 0}
+.idc.ok{border-style:solid;border-color:var(--teal2);background:var(--tealS)}
+.idcard{width:84px;height:56px;border-radius:8px;background:#fff;border:1.5px solid #b9cfd2;position:relative;overflow:hidden}
+.idcard::before{content:"";position:absolute;left:8px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--pink)}
+.idcard::after{content:"";position:absolute;left:38px;top:13px;width:36px;height:5px;border-radius:3px;background:#c9d8da;box-shadow:0 10px 0 #c9d8da,-6px 20px 0 #dbe5e6}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--tealS);border-top-color:var(--teal);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* tour */
+#tour{z-index:20}
+#tour[hidden]{display:none!important}
+#tour .blk{position:absolute;inset:0}
+.spot{position:absolute;border-radius:18px;box-shadow:0 0 0 9999px rgba(6,30,34,.66);transition:all .35s ease;pointer-events:none}
+.spot::after{content:"";position:absolute;inset:-4px;border-radius:22px;border:2.5px solid var(--pink);animation:pul 1.6s infinite}
+@keyframes pul{50%{inset:-9px;opacity:.4}}
+.tt{position:absolute;left:14px;right:14px;background:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 34px rgba(0,0,0,.25);display:grid;gap:8px}
+.tt .tp{display:flex;justify-content:space-between;align-items:center}
+.tt .pd{display:flex;gap:5px}
+.tt .pd i{width:18px;height:5px;border-radius:3px;background:var(--line)}
+.tt .pd i.on{background:var(--pink)}
+.tt .sk{font:500 14px var(--ft);color:var(--mut);padding:4px}
+.tt h3{font-size:19px;font-weight:700}
+.tt p{font-size:14.5px;color:#3d5559}
+.tt .who{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+.tt .nx{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.tt.final{top:50%;transform:translateY(-50%);text-align:center;justify-items:center;padding:24px 20px}
+.tt.final h3{font-size:26px}
+
+#toast{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:30;background:var(--ink);color:#fff;padding:12px 16px;border-radius:14px;font-size:14.5px;display:flex;gap:10px;align-items:center;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+
+<div id="stage">
+ <div class="intro">
+  <svg width="74" height="46" viewBox="0 0 64 40"><circle cx="22" cy="20" r="13" fill="none" stroke="#fff" stroke-width="5"/><circle cx="42" cy="20" r="13" fill="none" stroke="#ec4d7f" stroke-width="5"/></svg>
+  <h1>Reconnect</h1>
+  <p>The digital peer-matching platform of the We Are All Pepe programme, for young people aged 15 to 39 in chemotherapy.</p>
+  <ul>
+   <li><b>1</b>Community board, named or anonymous</li>
+   <li><b>2</b>Connect: friendship first, matched by age and stage</li>
+   <li><b>3</b>Programme activities, one tap to join</li>
+   <li><b>4</b>Chats, status and a private diary</li>
+  </ul>
+  <small>Interactive prototype with sample data. Scan the QR code in the presentation to try it on your phone.</small>
+ </div>
+ <div id="phone">
+  <div class="sbar"><span id="clk">9:41</span><i></i></div>
+  <div id="screen"></div>
+  <div id="panel"></div>
+  <div id="match" hidden></div>
+  <div id="sheet"><div class="bk" data-a="closeSheet"></div><div class="pn"></div></div>
+  <div id="tour" hidden></div>
+  <div id="toast"></div>
+ </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T0=new Date();T0.setHours(12,0,0,0);
+const dd=n=>{const d=new Date(T0);d.setDate(d.getDate()+n);return d};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmt=(d,o)=>d.toLocaleDateString('en-GB',o);
+const ic=(n,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',conn:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',chat:'<path d="M4 5h16v11H10l-6 4z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',filt:'<path d="M4 6h16M7 12h10M10 18h4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',send:'<path d="M4 12l16-8-6 16-3-6z"/>',dots:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',back:'<path d="M15 5l-7 7 7 7"/>',chev:'<path d="M9 5l7 7-7 7"/>',check:'<path d="M5 12l5 5 9-10"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',life:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',relate:'<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>',pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.8 0 4.6 1.6 5.5 4.5"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'};
+
+const COL={pink:'#ec4d7f',navy:'#34478c',teal:'#1b7681',coral:'#f07a5a',yel:'#e8a92a',green:'#3f9a76',plum:'#9b3d6a',sky:'#3a8fc7',slate:'#5b6b8a'};
+const av=(u,s=44)=>u&&!u.anon?`<span class="av${u.c===COL.yel?' lt':''}" style="--s:${s}px;--c:${u.c}"><i class="s${u.sh||0}"></i><b>${esc((u.name||'?')[0])}</b></span>`:`<span class="av anon" style="--s:${s}px"><i class="s0"></i><b>?</b></span>`;
+const STAT={chat:{t:'Up for a chat',c:'#3f9a76'},easy:{t:'Taking it easy today',c:'#3a8fc7'},quiet:{t:'Not in the mood to talk',c:'#7d8fa3'},treat:{t:'Treatment day',c:'#e8a92a'},energy:{t:'Full of energy',c:'#ec4d7f'},custom:{t:'',c:'#34478c'}};
+const stTxt=s=>s?(s.k==='custom'?s.t:STAT[s.k].t):'';
+const stCol=s=>s?STAT[s.k].c:'#cfdadc';
+const MOODS=[{l:'Rough',c:'#6f86a0'},{l:'Low',c:'#4f9fc0'},{l:'Okay',c:'#e8a92a'},{l:'Good',c:'#3f9a76'},{l:'Great',c:'#ec4d7f'}];
+const face=(m,s=34)=>{const k=(m-2)*2.4;return `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><circle cx="12" cy="12" r="11" fill="${MOODS[m].c}"/><circle cx="8.5" cy="10" r="1.3" fill="#fff"/><circle cx="15.5" cy="10" r="1.3" fill="#fff"/><path d="M7.5 15.5Q12 ${15.5+k} 16.5 15.5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`};
+
+const PEPE={id:'pepe',name:'Pepe',sur:'García',age:20,c:COL.teal,sh:2,city:'Valencia',area:'Benimaclet',stage:'In treatment',bio:'Engineering student. Started chemo in September. I miss football with my mates and late-night talks. Looking for people who get it.',tags:['Sports','Gaming','Music','Cinema'],looking:'Friendship'};
+const PROF=[
+{id:'lucia',name:'Lucía',age:21,c:COL.pink,sh:0,km:4,stage:'In treatment',bio:'Literature student, halfway through chemo. Still reading two books a week, now mostly from the infusion chair.',tags:['Reading','Cinema','Music'],looking:'Friendship',plan:['Quiet chat','At home'],mode:['Chat','In person'],langs:['Spanish','English'],likes:true,st:{k:'chat'}},
+{id:'marc',name:'Marc',age:24,c:COL.navy,sh:1,km:7,stage:'In remission',bio:'Graphic designer. Finished treatment in October. Happy to talk about the "after", which nobody warns you about.',tags:['Gaming','Art','Cooking'],looking:'Just chatting',plan:['Going out','Online'],mode:['Chat','Video call'],langs:['Spanish','Catalan'],likes:true,st:{k:'energy'}},
+{id:'nadia',name:'Nadia',age:29,c:COL.sky,sh:2,km:3,stage:'Follow-up',bio:'Primary school teacher, back at work part-time. Yoga, languages and very strong coffee.',tags:['Travel','Languages','Nature'],looking:'Friendship',plan:['Quiet chat','Going out'],mode:['Chat','In person'],langs:['Spanish','English','French'],likes:true,st:{k:'treat'}},
+{id:'ivan',name:'Iván',age:22,c:COL.coral,sh:0,km:10,stage:'In treatment',bio:'Music producer. Day unit on Tuesdays, headphones always on. Looking for people to play online with.',tags:['Music','Gaming','Sports'],looking:'Not sure yet',plan:['Online','At home'],mode:['Chat','Video call'],langs:['Spanish'],likes:true,st:{k:'custom',t:'Making beats, reply later'}},
+{id:'alex',name:'Álex',age:27,c:COL.green,sh:1,km:6,stage:'Working',bio:'Chef. Lately cooking recipes that work for my new taste buds. Short walks with my dog Tomate.',tags:['Cooking','Pets','Nature'],looking:'Friendship',plan:['Going out','Quiet chat'],mode:['In person','Chat'],langs:['Spanish'],likes:true},
+{id:'sara',name:'Sara',age:19,c:COL.yel,sh:2,km:38,stage:'Studying',bio:'First year of nursing, on pause for now. I draw every day and will talk about anime for hours.',tags:['Anime','Art','Pets'],looking:'Friendship',plan:['Online','Quiet chat'],mode:['Chat'],langs:['Spanish','English'],likes:false},
+{id:'carla',name:'Carla',age:30,c:COL.plum,sh:0,km:110,stage:'In remission',bio:'Architect. Slow films, long dinners and honest people.',tags:['Cinema','Cooking','Travel'],looking:'Open to something more',plan:['Going out'],mode:['Video call','In person'],langs:['Spanish','English'],likes:false},
+{id:'dani',name:'Dani',age:33,c:COL.slate,sh:2,km:12,stage:'In treatment',bio:'Dad of a four-year-old. Would love to talk with other parents going through treatment.',tags:['Series','Sports','Cooking'],looking:'Friendship',plan:['Quiet chat','Online'],mode:['Chat','Video call'],langs:['Spanish'],likes:true},
+{id:'irene',name:'Irene',age:23,c:COL.green,sh:0,km:8,stage:'In treatment',bio:'Biology student. Plant mum of 34 plants. I talk to them more than to people lately, so here I am.',tags:['Nature','Reading','Series'],looking:'Friendship',plan:['Quiet chat','At home'],mode:['Chat','In person'],langs:['Spanish','English'],likes:true,st:{k:'easy'}},
+{id:'jorge',name:'Jorge',age:26,c:COL.navy,sh:2,km:15,stage:'Working',bio:'Physio, now on the other side of the hospital. Basketball, bad jokes and good coffee.',tags:['Sports','Cooking','Series'],looking:'Just chatting',plan:['Going out','Quiet chat'],mode:['In person','Chat'],langs:['Spanish','English'],likes:false,st:{k:'chat'}},
+{id:'paula',name:'Paula',age:20,c:COL.pink,sh:2,km:5,stage:'In treatment',bio:'Fashion design student. I sew my own headscarves now and honestly they look great.',tags:['Art','Music','Travel'],looking:'Friendship',plan:['Going out','At home'],mode:['Chat','In person'],langs:['Spanish','English','French'],likes:true,st:{k:'energy'}},
+{id:'samuel',name:'Samuel',age:31,c:COL.slate,sh:0,km:20,stage:'In remission',bio:'Software developer and amateur baker. One year since my last session. Happy to share what helped.',tags:['Gaming','Cooking','Reading'],looking:'Friendship',plan:['Online','Quiet chat'],mode:['Chat','Video call'],langs:['Spanish','English'],likes:true,st:{k:'chat'}},
+{id:'claudia',name:'Claudia',age:25,c:COL.plum,sh:1,km:9,stage:'In treatment',bio:'Nurse who became a patient. Funny how that works. Musicals, karaoke and long walks when I can.',tags:['Music','Cinema','Nature'],looking:'Open to something more',plan:['Going out','Quiet chat'],mode:['In person','Video call'],langs:['Spanish','Catalan'],likes:false,st:{k:'treat'}},
+{id:'omar',name:'Omar',age:28,c:COL.coral,sh:2,km:4,stage:'Follow-up',bio:'Photographer. I take pictures of the city at night when I cannot sleep. Looking for people to walk and talk with.',tags:['Art','Travel','Nature'],looking:'Friendship',plan:['Going out','Quiet chat'],mode:['In person','Chat'],langs:['Spanish','English','Arabic'],likes:true,st:{k:'custom',t:'Editing photos all day'}},
+{id:'elena',name:'Elena',age:36,c:COL.sky,sh:0,km:11,stage:'In treatment',bio:'Mum of two, lawyer on leave. Would love to talk with other parents about explaining treatment to kids.',tags:['Reading','Series','Cooking'],looking:'Friendship',plan:['Quiet chat','Online'],mode:['Chat','Video call'],langs:['Spanish','English'],likes:true,st:{k:'easy'}},
+{id:'raul',name:'Raúl',age:19,c:COL.teal,sh:1,km:7,stage:'Studying',bio:'First year of engineering, like half the people here apparently. Football, online games and too many energy drinks before all this.',tags:['Sports','Gaming','Music'],looking:'Friendship',plan:['Online','Going out'],mode:['Chat','Video call'],langs:['Spanish'],likes:true,st:{k:'chat'}},
+{id:'noa',name:'Noa',age:22,c:COL.yel,sh:0,km:30,stage:'In remission',bio:'Dancer learning to trust my body again. Slowly getting back to classes.',tags:['Music','Art','Travel'],looking:'Not sure yet',plan:['Going out','Online'],mode:['In person','Chat'],langs:['Spanish','English'],likes:false,st:{k:'energy'}},
+{id:'victor',name:'Víctor',age:34,c:COL.green,sh:2,km:18,stage:'Working',bio:'Bus driver and dad of a toddler. Back at work three days a week. Fishing on Sundays when I have the energy.',tags:['Nature','Sports','Cooking'],looking:'Just chatting',plan:['Quiet chat','Going out'],mode:['Chat','In person'],langs:['Spanish'],likes:true,st:{k:'quiet'}},
+{id:'laura',name:'Laura',age:29,c:COL.pink,sh:1,km:6,stage:'Follow-up',bio:'Journalist. I write about everything except my own illness. Trying to change that.',tags:['Reading','Cinema','Languages'],looking:'Open to something more',plan:['Quiet chat','Going out'],mode:['Chat','In person'],langs:['Spanish','English','Catalan'],likes:true,st:{k:'chat'}},
+{id:'mateo',name:'Mateo',age:39,c:COL.navy,sh:0,km:25,stage:'In treatment',bio:'Secondary school teacher. Chess, history podcasts and long phone calls with my sister.',tags:['Reading','Series','Languages'],looking:'Friendship',plan:['Quiet chat','Online'],mode:['Video call','Chat'],langs:['Spanish','English','Italian'],likes:false,st:{k:'easy'}},
+{id:'nico',name:'Nico',age:16,c:COL.coral,sh:2,km:6,stage:'In treatment',bio:'Skater on a forced break. Watching skate videos instead and drawing my own board designs.',tags:['Sports','Art','Music'],looking:'Friendship',plan:['Online','Quiet chat'],mode:['Chat'],langs:['Spanish','English'],likes:true,st:{k:'chat'}},
+{id:'julia',name:'Julia',age:15,c:COL.green,sh:1,km:12,stage:'In treatment',bio:'Year 10. I bake cakes, watch too many cooking shows and have a very loud cat.',tags:['Cooking','Pets','Series'],looking:'Friendship',plan:['At home','Online'],mode:['Chat'],langs:['Spanish'],likes:true,st:{k:'energy'}},
+{id:'adrian',name:'Adrián',age:17,c:COL.slate,sh:0,km:9,stage:'Studying',bio:'Last year of school, doing it from home for now. Anime, guitar and arguing about football.',tags:['Anime','Music','Sports'],looking:'Friendship',plan:['Online'],mode:['Chat','Video call'],langs:['Spanish','English'],likes:true,st:{k:'easy'}},
+{id:'hugo',name:'Hugo',age:16,c:COL.sky,sh:0,km:5,stage:'In treatment',bio:'Year 11. Football games, basketball and memes. Very bored of hospital wifi.',tags:['Gaming','Sports','Series'],looking:'Friendship',plan:['Online'],mode:['Chat'],langs:['Spanish'],likes:true},
+{id:'marta',name:'Marta',age:17,c:COL.pink,sh:1,km:9,stage:'Studying',bio:'I sing, I paint my nails every week and I am learning Korean.',tags:['Music','Art','Languages'],looking:'Friendship',plan:['Quiet chat','At home'],mode:['Chat'],langs:['Spanish','English'],likes:true},
+{id:'aitana',name:'Aitana',age:15,c:COL.yel,sh:2,km:14,stage:'In treatment',bio:'I read fantasy and draw the characters. Shy at first.',tags:['Reading','Anime','Art'],looking:'Friendship',plan:['Online'],mode:['Chat'],langs:['Spanish'],likes:false}];
+const U=id=>id==='me'||(S.me&&id===S.me.id)?S.me:PROF.find(p=>p.id===id);
+
+const INTERESTS=['Music','Series','Anime','Gaming','Reading','Cinema','Sports','Art','Cooking','Nature','Pets','Languages','Travel'];
+const STAGES=['Studying','Working','In treatment','In remission','Follow-up'];
+const PLANS=['Quiet chat','Going out','At home','Online'];
+const MODES=['Chat','Video call','In person'];
+const LANGS=['Spanish','English','Catalan','French'];
+const LOOK=['Friendship','Just chatting','Not sure yet','Open to something more'];
+
+const POSTS0=()=>[
+{id:'p1',by:null,tag:'Win',time:'12 min',t:'First time I went out without my cap today. I felt like everyone was staring. Probably nobody was. Still, I did it.',sup:41,rel:27,cm:[{by:'nadia',t:'This is huge. Proud of you, stranger.',time:'8 min'},{by:null,t:'Saving this for my own first time.',time:'3 min'}]},
+{id:'p2',by:'nadia',tag:'Question',time:'1 h',t:'Any tips for explaining to new coworkers why I am off every other Thursday? I do not want it to be the only thing they know about me.',sup:12,rel:19,cm:[{by:'marc',t:'I said "medical appointments, all under control" and moved on. People follow your tone.',time:'40 min'}]},
+{id:'p3',by:null,tag:'Vent',time:'3 h',t:'My friends keep inviting me to parties and I keep saying no. I am not upset with them, I am just tired. I do not know how to say it without sounding dramatic.',sup:56,rel:48,cm:[{by:'lucia',t:'"I would love to see you, but parties are too much right now. Coffee at mine?" worked for me.',time:'2 h'}]},
+{id:'p4',by:'marc',tag:'Win',time:'Yesterday',t:'Last session done. Fourteen months. Thank you to everyone here who sat with me, even through a screen, on the bad days.',sup:132,rel:20,cm:[]},
+{id:'p5',by:'ivan',tag:'Plans',time:'Yesterday',t:'Anyone in the day unit on Tuesdays? Bringing a card game next week. Low energy friendly, you can play lying down.',sup:18,rel:9,cm:[{by:'hugo',t:'Is there a teen table too?',time:'20 h'},{by:'ivan',t:'Ask at the Teen Circle, they are doing the same on Thursdays.',time:'19 h'}]}];
+const PEPEPOST={id:'pp',by:null,mine:true,tag:'Vent',time:'Just now',t:'Have not seen my friends in a month. I am not angry with them, I just do not want them to see me like this. Anyone else?',sup:14,rel:23,cm:[{by:'marc',t:'Been there. It got easier once I told one friend first.',time:'Just now'},{by:null,t:'Same here. You are not the only one.',time:'Just now'}]};
+
+const ACTS=[
+{id:'comp',solo:true,type:'Wellbeing',title:'Self-Compassion Break',d:0,time:'10 min, anytime',place:'Audio in the app',mode:'Online',ages:'all',cap:0,going:['lucia','sara','hugo','ivan','aitana'],desc:'Guided audio to be a bit kinder to yourself and your body. A new episode every week.'},
+{id:'circle',type:'Group talk',title:'Weekly Peer Circle',d:1,time:'11:00, 40 min',place:'Day unit, Room 2',mode:'In person',ages:'18–39',cap:8,going:['marc','ivan','nadia'],desc:'Small group during your infusion, led by a nurse and a peer mentor. Starts with a short self-compassion exercise. Just listening is fine.'},
+{id:'teengames',type:'Creative',title:'Games & Music Afternoon',d:2,time:'17:00, 90 min',place:'Day unit, Family room',mode:'In person',ages:'15–17',cap:10,going:['hugo','marta'],desc:'Board games, a playlist battle and art supplies. Indoors and relaxed, every two weeks.'},
+{id:'film',type:'Social',title:'Film Evening',d:3,time:'18:30, 2 h',place:'Hospital auditorium B',mode:'In person',ages:'18–39',cap:20,going:['alex','dani','marc','carla'],desc:'A light film, popcorn and comfy seats. Leave whenever you need to.'},
+{id:'teencircle',type:'Group talk',title:'Teen Circle',d:3,time:'16:00, 40 min',place:'Day unit, Room 3',mode:'In person',ages:'15–17',cap:8,going:['aitana','hugo'],desc:'Peer group for 15 to 17 year olds about friends, school and changes in how you look.'},
+{id:'walk',type:'Social',title:'Gentle Garden Walk',d:5,time:'11:00, 45 min',place:'Botanical garden (partner)',mode:'In person',ages:'18–39',cap:12,going:['alex','nadia'],desc:'A short, flat walk outdoors with a community partner. Benches along the way and a mask is advised.'},
+{id:'mentor',type:'Workshop',title:'Dating & Telling People',d:9,time:'19:00, 60 min',place:'Room 4 or online',mode:'Hybrid',ages:'18–39',cap:15,going:['nadia','carla','sara'],desc:'Monthly mentorship workshop with a peer mentor who has finished treatment: when and how to share your diagnosis.'},
+{id:'prom',type:'Social',title:'Winter Prom',d:12,time:'18:00, 3 h',place:'Hospital main hall',mode:'In person',ages:'15–17',cap:40,going:['hugo','marta','aitana'],desc:'Music, photos and a night out. Free wigs and styling support before the event if you want it.'},
+{id:'couples',type:'Workshop',title:'Couples Session: Talking Together',d:16,time:'20:00, 60 min',place:'Video call',mode:'Online',ages:'18–39',cap:6,going:['carla'],partner:true,desc:'One of four online sessions for you and your partner on communication, intimacy, body image and fertility.'},
+{id:'wigs',type:'Support',title:'Wig Fitting Day',d:18,time:'30 min slots',place:'Day unit',mode:'In person',ages:'all',cap:16,going:['lucia','marta'],desc:'Free wigs funded by donations. Try styles with a specialist, with no pressure to choose.'}];
+const ATYPES=['All','Group talk','Social','Creative','Workshop','Wellbeing','Support'];
+
+const DIARY0=()=>[[-27,1,'First session. The chair is comfortable, the waiting is not.'],[-23,2,'Pizza with my brother. A normal day, which felt great.'],[-20,0,'Hair started falling out. Wore my cap all day, even inside.'],[-16,2,'Told Carlos from class. He just said "ok, FIFA on Friday?"'],[-12,1,'Tired. Did not answer anyone.'],[-9,3,'Talked to Lucía for two hours about books I have not read.'],[-5,3,'Peer Circle. I did not speak, but listening helped.'],[-2,4,'Played online with Iván. Laughed a lot.']].map(([o,m,t])=>({d:iso(dd(o)),m,t}));
+const CHATS0=()=>({
+lucia:[{f:1,t:'Did you survive Monday\'s session?'},{f:0,t:'Barely. Slept the whole afternoon'},{f:1,t:'Same. Film evening this week? They are showing something light, I checked'},{f:0,t:'Only if we can leave early if I am tired'},{f:1,t:'Deal. Nobody judges there.',un:1}],
+marc:[{f:1,t:'Hey Pepe! Saw your post. Telling just one friend first really helped me.'},{f:0,t:'Thanks. Who did you tell?'},{f:1,t:'My cousin. Then he helped me with the rest. Happy to chat anytime.'}],
+nadia:[{f:0,t:'Good luck today!'},{f:1,t:'Thank you! Long one today, will write tomorrow.'}],
+ivan:[{f:1,t:'You play Rocket League?'},{f:0,t:'Badly'},{f:1,t:'Perfect, so do I. Tonight?',un:1}]});
+const CTIME={lucia:'10:42',marc:'Yesterday',nadia:'Yesterday',ivan:'Sat'};
+const REPL=['That sounds good.','Ha, I get that completely.','No rush, reply whenever you can.','Same here, honestly.','Let me know how it goes.','Thanks for telling me.'];
+const RB={
+crisis:['{me}, I am really glad you told me. Please talk to someone right now: your nurse, someone at home, or call 112 if you feel in danger. I am here too.','That sounds really heavy and you should not carry it alone. Can you reach someone you trust or your care team right now? If you are in danger, call 112.','Thank you for trusting me with that. Please tell someone close to you or call 112 now. I will keep talking with you.'],
+med:['Honestly I am not the right person for that one. Your nurse at the day unit knows your case, ask them or call the unit.','I would ask your care team before changing anything. They always told me to call about meds, even for small questions.','No idea, and I would hate to say something wrong. The nurses are great with these questions, really.'],
+bye:['Talk soon, {me}! Rest well.','Bye! Thanks for the chat, it helped.','Goodnight! Message me whenever.','See you! Take care of yourself.','Later! Don\'t forget to drink water, haha.','Ok, speak tomorrow. Sleep well.'],
+thanks:['Anytime, really.','No need to thank me, you would do the same.','Of course! That is what this place is for.','Happy to help. Seriously, message whenever.','You are welcome. These chats help me too, you know.'],
+how:['Not bad today! A bit tired but I got out for a while. You?','Honestly, up and down. Better than yesterday though. How about you?','Pretty good! I slept almost eight hours, which feels like a miracle. And you?','Tired, but in a good mood. How are you feeling today?','Getting there. Slow day, lots of sofa. You?','Good! Had a nice morning. How is your day going?','A bit flat, but chatting helps. What about you, {me}?','Surprisingly okay! I even cooked something. How are you?'],
+you:['I am alright. Spent some time on {t} today, it always clears my head.','Not bad at all. Trying to keep busy with {t} and not think too much.','Me? Tired but fine. Mostly {t} and naps today, haha.','I am okay! A quiet day, which is exactly what I needed.','Better now, thanks for asking. Not many people do.','Doing fine. Looking forward to the next activity, honestly.'],
+meet:['I would like that! The Film Evening this week could be easy, we can leave whenever.','Sounds good. Maybe a coffee somewhere public near the hospital after a session?','Yes! Want to join the Garden Walk together? It is short and there are benches.','Sure, but low energy please, I tire fast these days. Peer Circle first?','I am in. Let\'s pick a day after our sessions, when we are not wrecked.','Would love to. Let\'s check the Activities tab and choose something together.'],
+meetT:['Yes! Want to go to the Games & Music Afternoon together?','Let\'s meet at the Teen Circle, it is nicer when you already know someone.','Are you going to the Winter Prom? We could go together with the group!','Sure! Let\'s join the next programme activity together, I will check the Activities tab.'],
+look:['I get that so much. The first week without my hair I avoided every mirror.','Honestly you are the only one counting the changes. People notice less than we think.','Have you tried the free wigs? I was not sure, but trying styles was actually fun.','Some days I wear a cap, some days I don\'t care. Both are fine.','It is still you, {me}. Hair grows back, the rest of you stayed.','I took a photo every week. Weird, but now I like seeing how strong I was.','It is hard. What helped me was telling people before they had to ask.','Same feeling here. The Self-Compassion audio in the app helped me a bit with that.'],
+treat:['How was the session? The waiting part is always the worst for me.','Ugh, infusion days. Did you bring something to watch?','Fingers crossed for you. Message me after if you want to complain, haha.','The nurses on the day unit are lovely, at least that part helps.','How many sessions left? I count them down like holidays.','I always sleep the whole afternoon after mine. Be kind to yourself today.','Hope it goes smoothly. Take snacks, trust me.','Did they say how it is going? Only if you want to share.'],
+low:['I am sorry, {me}. Days like that are the worst. Do you want to talk or just distract yourself?','That sounds exhausting. Be gentle with yourself today, it is allowed.','Sending you a big hug. Bad days pass, even if it does not feel like it.','I had a day like that last week. Sofa, blanket, terrible TV. It helped a bit.','It is okay to not be okay. Want me to send you silly things for a while?','Thanks for telling me. Is there anything that usually makes it lighter?','That is really hard. You don\'t have to pretend here.','Rest as much as you can. We can chat later when you have more energy.','Ugh, I know that feeling too well. You are not alone in it.','Have you told your nurse how you feel? They actually helped me with that.'],
+lonely:['I felt the same. My friends tried, but they don\'t really get it. That is why I am here.','You are not alone, honestly. Half the people on the board feel exactly like that.','It is weird how lonely it gets even with people around. I am glad we connected.','Maybe tell one friend how you feel, just one. That is how I started.','The Peer Circle helped me a lot with that. Everyone gets it without explaining.','I am here, {me}. Message me whenever it gets too quiet.','It is not you. Cancer is a strange bubble and people outside don\'t see it.','Same. We should keep each other company, at least on here.'],
+good:['Love that! Tell me more.','That is great to hear, {me}.','Nice! We need more days like that.','Haha good, I am glad.','That actually made me smile.','Yes! Little wins count.','Good to hear. Hope it lasts all week.','That is lovely. What made today better?'],
+music:['What are you listening to lately? I need new songs for the infusion chair.','Music saved me during treatment. Send me your top three songs!','Same! I make playlists for every session. Want me to share one?','Who is your favourite artist? Don\'t judge mine, haha.'],
+games:['What do you play? I am always up for an online match.','Gaming is my therapy, honestly. We should play together one evening.','Nice! Are you any good? I am terrible but I have fun.','I play from the sofa on bad days. Perfect low energy hobby.'],
+books:['What are you reading? I always need recommendations.','Books are my escape. Fantasy or real life stuff?','I read a lot more since treatment. Any favourites?','Ooh, tell me the title, I will add it to my list.'],
+films:['What are you watching? I have finished everything on my list.','Recommend me something light, I can\'t do sad films right now.','I could watch series all day after sessions. Which one?','Seen anything good lately? The Film Evening might show something fun.'],
+food:['Food tastes so weird lately. What can you still enjoy?','Pizza is always the answer, haha.','I have been craving really simple food. Toast is my best friend.','Cooking anything nice? I need ideas that don\'t taste like metal.'],
+greet:['Hey {me}! How are you doing?','Hi! Good to hear from you.','Hey! I was just thinking about messaging you.','Hello! How has your day been?','Hey there! What\'s up?','Hi {me}! Nice to see you here.'],
+q:['Good question. Honestly I am not sure, what do you think?','Hmm, let me think about it. What about you?','I would say yes, mostly. Why do you ask?','Depends on the day, haha. How about you?','Not really, but I would like to. And you?','I think so! Tell me more about what you mean.'],
+def:['I get you.','Haha, true.','That makes sense.','Tell me more!','Really? How come?','Oh, I didn\'t know that.','Same here, honestly.','I like talking to you, {me}.','Interesting. How do you feel about it?','Yeah, I totally understand.','Ha, that is so relatable.','Hmm, and then what happened?']};
+const RX=[[/(kill myself|suicid|hurt myself|end it all|want to die|self.?harm|matarme|suicid)/i,'crisis'],[/\b(dose|dosage|medication|meds|pills|stop (my )?treatment|side effects?)\b/i,'med'],[/\b(bye|good ?night|see you|talk later|gotta go|ttyl|adios|adiós)\b/i,'bye'],[/\b(thanks|thank you|thx|ty|gracias)\b/i,'thanks'],[/(how are (you|u)|how r u|how'?s it going|what'?s up|how have you been|you ok|qu[eé] tal|c[oó]mo est[aá]s)/i,'how'],[/(and you\b|what about you|\bhbu\b|\bwbu\b|y t[uú]\?)/i,'you'],[/\b(meet|coffee|hang ?out|walk|activity|activities|join|together|weekend|tomorrow|prom|circle|quedar)\b/i,'meet'],[/\b(hair|wig|cap|bald|mirror|look like|weight|scars?|appearance|skin|pelo|peluca)\b/i,'look'],[/\b(tired|exhausted|sleepy|sick|nause\w*|bad day|sad|down|awful|rough|hard day|cry\w*|scared|anxious|worried|cansad\w*|triste)\b/i,'low'],[/\b(chemo|session|treatment|hospital|nurse|doctor|infusion|unit|scan|results|quimio)\b/i,'treat'],[/\b(alone|lonely|friends?|nobody|isolated|understand\w*|solo|amigos)\b/i,'lonely'],[/\b(music|songs?|band|playlist|concert|guitar|sing\w*|beats?)\b/i,'music'],[/\b(games?|gaming|play\w*|fifa|rocket|console|switch|ps5)\b/i,'games'],[/\b(books?|read\w*|novel)\b/i,'books'],[/\b(films?|movies?|series|shows?|netflix|anime|episodes?|watch\w*)\b/i,'films'],[/\b(food|eat\w*|cook\w*|pizza|dinner|lunch|hungry)\b/i,'food'],[/\b(good|great|better|fine|happy|nice|awesome|ok|okay|bien)\b/i,'good'],[/\b(hi|hello|hey|hiya|morning|evening|hola)\b/i,'greet']];
+const USED={};
+const INV=['Yes! Count me in for {a}. See you there?','Oh I was hoping someone would ask. {a} it is!','Deal! I will save you a seat at {a}.','Sounds perfect. I joined {a} too, thanks for asking {me}.','Yesss. {a} together is way less awkward than alone, haha.','Of course! I might be a bit tired, but I will be at {a}. We can leave early if needed.','Love it. {a} on {d}, right? I am in.','Thanks for thinking of me! See you at {a}, I will look for you at the door.'];
+function updBadge(){const un=Object.values(S.chats).reduce((a,c)=>a+c.filter(m=>m.un).length,0);const b=document.querySelector('[data-tab="chats"]');if(!b)return;let e=b.querySelector('.bd');if(!un){if(e)e.remove();return}if(!e){e=document.createElement('em');e.className='bd';b.appendChild(e)}e.textContent=un}
+function inviteReply(id,act){const u=U(id);const L=INV.filter((x,i)=>!(USED['inv'+id]||[]).includes(i));const t=INV[Math.floor(Math.random()*INV.length)];const d=fmt(dd(act.d),{weekday:'long'});const txt=t.replace(/\{a\}/g,act.title).replace(/\{me\}/g,S.me.name).replace(/\{d\}/g,act.d===0?'today':d);
+ setTimeout(()=>{const p=$('#panel');const open=p.classList.contains('open')&&p.dataset.id===id;S.chats[id].push({f:1,t:txt,un:open?0:1});CTIME[id]='Now';if(open)drawMsgs(id);else{toast(`${u.name}: "${txt}"`);if(S.tab==='chats')tab();updBadge()}},2200+Math.random()*1500)}
+function smart(u,id,txt){let k=(RX.find(([r])=>r.test(txt))||[])[1]||(/\?\s*$/.test(txt)?'q':'def');if(k==='meet'&&isMinor())k='meetT';const L=RB[k];const used=USED[id+k]=USED[id+k]||[];if(used.length>=L.length)used.length=0;let i;do{i=Math.floor(Math.random()*L.length)}while(used.includes(i));used.push(i);return L[i].replace(/\{me\}/g,S.me.name).replace(/\{t\}/g,(u.tags[0]||'music').toLowerCase())}
+
+let S={screen:'welcome'};
+const fresh=me=>{const mn=me.age<18;Object.assign(S,{me,tab:'home',posts:POSTS0(),idx:0,matches:[],chats:{},passed:[],pending:[],joined:{},diary:[],myStatus:null,boardTag:'All',actType:'All',actAll:false,calOff:0,mood:null,cpTag:'Vent',cpAnon:false,
+ set:{hideSur:true,hideLoc:true,showStage:true,gentle:true,quiet:true,rest:false},
+ f:{min:mn?Math.max(15,me.age-2):18,max:mn?Math.min(17,me.age+2):39,tags:[],stage:[],plan:[],mode:[],langs:[],km:50}})};
+const isMinor=()=>S.me.age<18;
+const ageOk=p=>isMinor()?(p.age<18&&Math.abs(p.age-S.me.age)<=2):p.age>=18;
+
+function toast(m){const t=$('#toast');t.innerHTML=ic('check',18)+'<span>'+esc(m)+'</span>';t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+function openSheet(title,body){const p=$('#sheet .pn');p.innerHTML=`<div class="sh"><h3>${esc(title)}</h3><button class="ib" data-a="closeSheet" aria-label="Close">${ic('x',18)}</button></div><div class="sb">${body}</div>`;$('#sheet').classList.add('open')}
+function closeSheet(){$('#sheet').classList.remove('open')}
+function sbar(dark){const b=$('.sbar');b.style.setProperty('--sbg',dark?'#0f5560':'#fff');b.style.setProperty('--sfg',dark?'#fff':'#10292e')}
+
+/* ---------- welcome ---------- */
+function welcome(){sbar(1);$('#screen').innerHTML=`<div class="wel"><i class="c1"></i><i class="c2"></i><i class="c3"></i><div class="dots">${'<i></i>'.repeat(15)}</div>
+<div class="top"><svg width="84" height="52" viewBox="0 0 64 40"><circle cx="22" cy="20" r="13" fill="none" stroke="#fff" stroke-width="5"/><circle cx="42" cy="20" r="13" fill="none" stroke="#ec4d7f" stroke-width="5"/></svg>
+<h1>Reconnect</h1><p class="tl">Meet people who get it. <b>Friendship first</b>, at your own pace.</p>
+<div class="feat"><span>Community board</span><span>Connect</span><span>Activities</span><span>Private diary</span></div></div>
+<div class="bot"><button class="btn w white" data-a="startTour">Quick tour as Pepe · 1 min</button><button class="btn w line" data-a="startReg">Create my profile</button><small>Part of the We Are All Pepe programme · prototype with sample data</small></div></div>`}
+
+/* ---------- register ---------- */
+function reg(){sbar(0);const r=S.reg,st=r.step;let b='',foot='';
+ if(st===1){b=`<h2>Let's set you up</h2><p>Three quick steps. You can change everything later.</p>
+ <div class="field"><label for="rn">First name</label><input class="inp" id="rn" data-f="name" value="${esc(r.name)}" placeholder="e.g. Alex" autocomplete="off"></div>
+ <div class="field"><label for="ra">Age</label><input class="inp" id="ra" data-f="age" type="number" inputmode="numeric" min="15" max="39" value="${esc(r.age)}" placeholder="15 to 39" style="max-width:140px"></div>
+ ${r.err?`<p class="err">${esc(r.err)}</p>`:''}
+ <div class="note">${ic('shield',18)}<span>Your age decides who you can see. People under 18 only meet others aged 15 to 17, close to their own age.</span></div>`;foot=`<button class="btn w" data-a="regNext">Continue</button>`}
+ if(st===2){b=`<h2>What are you into?</h2><p>Pick a few. They help us suggest people you may get on with.</p>
+ <div class="chips">${INTERESTS.map(t=>`<button class="chip${r.tags.includes(t)?' on':''}" data-a="regTag" data-v="${t}">${t}</button>`).join('')}</div>
+ <p class="fsec">I'm looking for</p><div class="chips">${LOOK.map(t=>`<button class="chip${r.looking===t?' on':''}" data-a="regLook" data-v="${t}">${t}</button>`).join('')}</div>
+ <p class="small mut" style="margin-top:12px">Reconnect is about getting to know people. Anything more is up to you.</p>`;foot=`<button class="btn w" data-a="regNext">Continue</button>`}
+ if(st===3){const me={name:r.name||'You',c:r.c,sh:r.sh};b=`<h2>Your picture & ID</h2><p>Add a photo or choose an avatar. Then verify your ID.</p>
+ <div style="display:flex;gap:16px;align-items:center">${av(me,76)}<div><p class="small mut">Avatar colour</p><div class="cols">${Object.values(COL).slice(0,8).map(c=>`<button class="${r.c===c?'on':''}" data-a="regCol" data-v="${c}" aria-label="colour">${av({name:r.name||'Y',c,sh:r.sh},28)}</button>`).join('')}</div></div></div>
+ <button class="btn ghost w" data-a="regPhoto" style="margin-top:4px">Upload photos (optional)</button>
+ <div class="idc${r.ver===2?' ok':''}"><div class="idcard"></div><div><b style="font-family:var(--fd)">${r.ver===2?'ID verified':'Verify your identity'}</b><p class="small mut">${r.ver===2?'Thanks. Your profile shows a verified badge.':'Required for every profile. It stops fake accounts and protects younger members.'}</p></div></div>
+ ${r.ver===2?'':`<button class="btn w ${r.ver===1?'ghost':'pink'}" data-a="verify" ${r.ver===1?'disabled':''}>${r.ver===1?'<span class="spin"></span> Checking document…':'Scan my ID (demo)'}</button>`}
+ <p class="small mut" style="margin-top:10px">In the real app you would photograph an official ID document. In this prototype nothing is uploaded or stored.</p>`;
+ foot=`<button class="btn w" data-a="regDone" ${r.ver===2?'':'disabled'}>Enter Reconnect</button>`}
+ $('#screen').innerHTML=`<div class="reg"><div class="rh"><div class="row"><button class="ib" data-a="regBack" aria-label="Back">${ic('back',20)}</button><span class="small mut">Step ${st} of 3</span></div><div class="prog">${[1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div></div><div class="rb">${b}</div><div class="rf">${foot}</div></div>`}
+
+/* ---------- app shell ---------- */
+const TABS=[['home','Home','home'],['connect','Connect','conn'],['acts','Activities','cal'],['chats','Chats','chat'],['profile','Profile','user']];
+function app(){sbar(0);const un=Object.values(S.chats).reduce((a,c)=>a+c.filter(m=>m.un).length,0);
+ $('#screen').innerHTML=`<div class="app"><header class="hd" id="hd"></header><main class="view" id="view"></main><nav class="nav">${TABS.map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-v="${k}" data-tab="${k}">${ic(i,24)}<span>${l}</span>${k==='chats'&&un?`<em class="bd">${un}</em>`:''}</button>`).join('')}</nav></div>`;tab(false)}
+function tab(keep=true){const v=$('#view');if(!v)return;const y=keep?v.scrollTop:0;const H={home,connect,acts,chats,profile}[S.tab]();$('#hd').innerHTML=H[0];v.innerHTML=H[1];v.scrollTop=y;if(S.tab==='connect')bindSwipe()}
+const mark=`<span class="lg"><svg width="34" height="22" viewBox="0 0 64 40"><circle cx="22" cy="20" r="13" fill="none" stroke="#0f5560" stroke-width="6"/><circle cx="42" cy="20" r="13" fill="none" stroke="#ec4d7f" stroke-width="6"/></svg>`;
+
+/* home */
+function postHTML(p){const u=p.by?U(p.by):null;const nm=p.mine?(p.by?S.me.name:'You · anonymous'):(u?u.name:'Anonymous');const tc={Question:'n',Vent:'',Win:'p',Plans:'y'}[p.tag];
+ return `<article class="post${p.mine?' mine':''}" data-pid="${p.id}"><div class="ph">${av(p.mine&&p.by?S.me:u,40)}<div class="who"><b>${esc(nm)}</b><span>${esc(p.time)}</span></div><span class="tag ${tc}">${esc(p.tag)}</span><button class="ib" data-a="postMenu" data-v="${p.id}" aria-label="More">${ic('dots',20)}</button></div>
+ <p class="tx">${esc(p.t)}</p><div class="pf"><button class="${p.mys?'on':''}" data-a="react" data-v="${p.id}|sup">${ic('heart',17)} Support <b>${p.sup}</b></button><button class="rl${p.myr?' on':''}" data-a="react" data-v="${p.id}|rel">${ic('relate',17)} I relate <b>${p.myr?p.rel:p.rel}</b></button><button data-a="comments" data-v="${p.id}">${ic('chat',17)} ${p.cm.length}</button></div></article>`}
+function home(){const L=S.posts.filter(p=>S.boardTag==='All'||p.tag===S.boardTag);
+ return [`${mark}<h2>Community</h2></span><button class="ib dark" data-a="compose" aria-label="New post">${ic('plus',22)}</button>`,
+ `<div class="prompt"><small>Prompt of the day</small><h3>What is one small thing that went well this week?</h3><button data-a="compose" data-v="Win">Share it</button></div>
+ <div class="chips row">${['All','Question','Vent','Win','Plans'].map(t=>`<button class="chip${S.boardTag===t?' on':''}" data-a="boardTag" data-v="${t}">${{All:'All posts',Question:'Questions',Vent:'Vents',Win:'Wins',Plans:'Plans'}[t]}</button>`).join('')}</div>
+ ${L.map(postHTML).join('')||`<div class="empty"><div class="blob">${ic('chat',30)}</div><b>Nothing here yet</b><p class="mut small">Be the first to post in this topic.</p></div>`}
+ <p class="modline">${ic('shield',16)} Moderated by the programme team · <button data-a="guidelines">Community guidelines</button></p>`]}
+
+/* connect */
+function pool(){const f=S.f;return PROF.filter(p=>ageOk(p)&&!S.matches.includes(p.id)&&!S.passed.includes(p.id)&&!S.pending.includes(p.id)&&p.age>=f.min&&p.age<=f.max&&p.km<=f.km
+ &&(!f.tags.length||p.tags.some(t=>f.tags.includes(t)))&&(!f.stage.length||f.stage.includes(p.stage))&&(!f.plan.length||p.plan.some(t=>f.plan.includes(t)))&&(!f.mode.length||p.mode.some(t=>f.mode.includes(t)))&&(!f.langs.length||p.langs.some(t=>f.langs.includes(t))))}
+function artSVG(p){let s=p.id.length*977+p.age*31;const r=()=>(s=s*16807%2147483647)/2147483647;let g='';
+ g+=`<circle cx="${40+r()*60}" cy="${120+r()*30}" r="${70+r()*30}" fill="rgba(255,255,255,.14)"/>`;
+ g+=`<circle cx="${230+r()*50}" cy="${20+r()*30}" r="${44+r()*20}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3"/>`;
+ g+=`<rect x="${200+r()*40}" y="${100+r()*20}" width="54" height="54" rx="10" fill="rgba(0,0,0,.1)" transform="rotate(${r()*40} 240 130)"/>`;
+ for(let i=0;i<14;i++)g+=`<circle cx="${200+(i%7)*12}" cy="${140+Math.floor(i/7)*12}" r="2.2" fill="rgba(255,255,255,.45)"/>`;
+ return `<svg viewBox="0 0 300 170" preserveAspectRatio="xMidYMid slice">${g}</svg>`}
+function cardHTML(p,top){return `<article class="card${top?' top':' under'}" data-id="${p.id}"><span class="stamp yes">Connect</span><span class="stamp no">Pass</span>
+ <div class="art" style="--c:${p.c}">${artSVG(p)}<span class="big">${esc(p.name[0])}</span><span class="ver">${ic('shield',15)} Verified</span>${top?`<button class="more" data-a="cardMenu" data-v="${p.id}" aria-label="Report or block">${ic('dots',20)}</button>`:''}</div>
+ <div class="cb"><h3>${esc(p.name)}, ${p.age}</h3><div class="meta">${ic('pin',15)} ${p.km} km away · <span class="tag y">${esc(p.stage)}</span></div><p class="bio">${esc(p.bio)}</p>
+ <div class="chips">${p.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div><p class="lk">Looking for: <b>${esc(p.looking)}</b></p></div></article>`}
+function connect(){const hd=`${mark}<h2>Connect</h2></span><button class="ib dark" data-a="filters" aria-label="Filters">${ic('filt',22)}</button>`;
+ if(S.set.rest)return[hd,`<div class="paused"><div class="empty" style="padding:0"><div class="blob">${ic('moon',30)}</div></div><h3 style="font-size:20px">Rest mode is on</h3><p class="mut">Your profile is hidden and you will not get new requests. Your chats and connections are safe.</p><button class="btn" data-a="toggle" data-v="rest">Turn rest mode off</button></div>`];
+ const L=pool(),f=S.f;const sum=[`${f.min}–${f.max} yrs`,...f.tags,...f.stage,...f.plan,...f.mode].slice(0,5);
+ return [hd,`<div class="cv"><div class="fbar"><div class="chips row">${sum.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}<button class="chip" data-a="filters">${ic('filt',15)} Edit</button></div></div>
+ ${L.length?`<div class="stack">${L.slice(0,2).reverse().map((p,i,a)=>cardHTML(p,i===a.length-1)).join('')}</div>
+ <div class="cact"><button class="ib" data-a="swipe" data-v="pass" aria-label="Pass">${ic('x',28)}</button><button class="btn pink" data-a="swipe" data-v="like">${ic('conn',22)} Connect</button></div>
+ <p class="small mut" style="text-align:center;margin-top:10px">Swipe right to connect, left to pass. Free, no limits, no subscriptions.</p>`
+ :`<div class="empty" style="flex:1;align-content:center"><div class="blob">${ic('users',32)}</div><h3 style="font-size:20px">You've seen everyone for now</h3><p class="mut">Try widening your filters, or come back later. New people join every week.</p><div style="display:flex;gap:8px"><button class="btn ghost" data-a="filters">Edit filters</button><button class="btn" data-a="deckReset">Start again</button></div></div>`}
+ ${isMinor()?`<div class="note" style="margin-top:12px">${ic('shield',18)}<span>Under-18 space: you only see people aged 15 to 17, close to your age.</span></div>`:''}</div>`]}
+
+function bindSwipe(){const c=$('.card.top');if(!c)return;let x0=null,dx=0;const yes=c.querySelector('.yes'),no=c.querySelector('.no');
+ c.onpointerdown=e=>{if(e.target.closest('button'))return;x0=e.clientX;dx=0;c.classList.add('drag');c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(x0===null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;yes.style.opacity=Math.max(0,dx/90);no.style.opacity=Math.max(0,-dx/90)};
+ c.onpointerup=c.onpointercancel=()=>{if(x0===null)return;x0=null;c.classList.remove('drag');if(dx>90)fly('like');else if(dx<-90)fly('pass');else{c.style.transform='';yes.style.opacity=0;no.style.opacity=0}}}
+function fly(k){const c=$('.card.top');if(!c){decide(k);return}c.querySelector(k==='like'?'.yes':'.no').style.opacity=1;c.style.transform=`translateX(${k==='like'?480:-480}px) rotate(${k==='like'?24:-24}deg)`;c.style.opacity=0;setTimeout(()=>decide(k),260)}
+function decide(k){const p=pool()[0];if(!p)return;
+ if(k==='pass'){S.passed.push(p.id);tab();return}
+ if(p.likes){S.matches.push(p.id);S.chats[p.id]=[{sys:1,t:`You and ${p.name} connected. Say hi, there's no pressure.`}];tab();showMatch(p)}
+ else{S.pending.push(p.id);tab();toast(`Request sent to ${p.name}. If they connect back, you'll get a gentle notification.`)}}
+function showMatch(p){const m=$('#match');m.innerHTML=`<div class="pair">${av(S.me,96)}${av(p,96)}</div><h2>You're connected!</h2><p>You and ${esc(p.name)} both want to get to know each other. Start with a hello, or save it for later.</p><button class="btn pink" data-a="matchMsg" data-v="${p.id}">${ic('chat',20)} Send a message</button><button class="btn white" data-a="matchClose">Keep browsing</button>`;m.hidden=false}
+
+function filters(){const f=S.f,mn=isMinor();const lo=mn?Math.max(15,S.me.age-2):18,hi=mn?Math.min(17,S.me.age+2):39;
+ const grp=(k,arr)=>`<div class="chips">${arr.map(t=>`<button class="chip${f[k].includes(t)?' on':''}" data-a="fchip" data-v="${k}|${t}">${t}</button>`).join('')}</div>`;
+ openSheet('Filters',`<p class="fsec">Age range</p><div class="rng"><span>From</span><input type="range" id="fmin" min="${lo}" max="${hi}" value="${f.min}"><b id="fminv">${f.min}</b></div><div class="rng"><span>To</span><input type="range" id="fmax" min="${lo}" max="${hi}" value="${f.max}"><b id="fmaxv">${f.max}</b></div>
+ <div class="note">${ic('shield',18)}<span>${mn?'You are in the under-18 space: only people aged 15 to 17 within two years of you are shown.':'Adults never see profiles of people under 18, whatever the filters say.'}</span></div>
+ <p class="fsec">Interests</p>${grp('tags',INTERESTS)}<p class="fsec">Life stage</p>${grp('stage',STAGES)}<p class="fsec">What kind of plan</p>${grp('plan',PLANS)}<p class="fsec">How to meet</p>${grp('mode',MODES)}<p class="fsec">Languages</p>${grp('langs',LANGS)}
+ <p class="fsec">Distance</p><div class="rng"><span>Up to</span><input type="range" id="fkm" min="5" max="150" step="5" value="${f.km}"><b id="fkmv">${f.km}</b></div><p class="small mut" style="margin-bottom:16px">km · exact locations are never shown</p>
+ <div style="display:flex;gap:8px"><button class="btn ghost" data-a="fReset">Reset</button><button class="btn w" data-a="fApply">Show people</button></div>`)}
+
+/* activities */
+function acts(){const grp=isMinor()?'15–17':'18–39';let L=ACTS.filter(a=>(S.actType==='All'||a.type===S.actType)&&(S.actAll||a.ages==='all'||a.ages===grp));
+ return [`${mark}<h2>Activities</h2></span><button class="ib" data-a="actInfo" aria-label="About activities">${ic('info',22)}</button>`,
+ `<div class="note" style="margin-bottom:12px">${ic('info',18)}<span>Part of the 12-week programme. Always optional, and you can also join through your nurse without the app.</span></div>
+ <div class="chips row" style="margin-bottom:8px">${ATYPES.map(t=>`<button class="chip${S.actType===t?' on':''}" data-a="actType" data-v="${t}">${t}</button>`).join('')}</div>
+ <div class="chips"><button class="chip${!S.actAll?' on':''}" data-a="actAll" data-v="0">For my age (${grp})</button><button class="chip${S.actAll?' on':''}" data-a="actAll" data-v="1">All groups</button></div>
+ ${L.map(actHTML).join('')||`<div class="empty"><div class="blob">${ic('cal',30)}</div><b>No activities of this type right now</b></div>`}`]}
+function actHTML(a){const d=dd(a.d),j=S.joined[a.id],grp=isMinor()?'15–17':'18–39';const ok=a.ages==='all'||a.ages===grp;const going=a.going.length+(j?1:0);
+ const dc={Social:'pk',Workshop:'ny',Creative:'pk'}[a.type]||'';const w=j&&j!==true?U(j):null;
+ return `<article class="act${j?' go':''}" data-id="${a.id}"><div class="ah"><div class="dt ${dc}"><small>${a.d===0?'Today':fmt(d,{weekday:'short'})}</small><b>${d.getDate()}</b><small>${fmt(d,{month:'short'})}</small></div>
+ <div><h3>${esc(a.title)}</h3><div class="am"><span>${ic('clock',14)} ${esc(a.time)}</span><span>${ic('pin',14)} ${esc(a.place)}</span></div><div class="chips" style="margin-top:6px;gap:6px"><span class="tag">${a.type}</span><span class="tag ${a.ages==='15–17'?'p':'n'}">${a.ages==='all'?'All ages':'Ages '+a.ages}</span><span class="tag y">${a.mode}</span></div></div></div>
+ <p class="ds">${esc(a.desc)}</p>
+ <div class="att"><div class="faces">${[...(j?[S.me]:[]),...a.going.map(U)].slice(0,5).map(u=>av(u,30)).join('')}</div><span><b>${going}${a.cap?' / '+a.cap:''}</b> going${w?` · you're going with <b>${esc(w.name)}</b>`:''}</span></div>
+ <div class="ab">${!ok?`<span class="lock">${ic('lock',15)} For ages ${a.ages}</span>`:j?`<button class="btn done" data-a="leave" data-v="${a.id}">${ic('check',18)} Going · tap to leave</button>`:`<button class="btn" data-a="join" data-v="${a.id}">Join</button>${S.matches.length&&!a.partner&&!a.solo?`<button class="btn ghost" data-a="joinWith" data-v="${a.id}">${ic('users',18)} Join with a match</button>`:''}`}</div></article>`}
+
+/* chats */
+function chats(){const ms=S.matches.map(U);
+ const row=u=>{const c=S.chats[u.id]||[];const last=[...c].reverse().find(m=>!m.sys);const un=c.some(m=>m.un);return `<button class="crow" data-a="openChat" data-v="${u.id}"><span class="dotw" style="--d:${stCol(u.st)}">${av(u,52)}<i></i></span><span class="t"><b>${esc(u.name)}<small>${CTIME[u.id]||'Now'}</small></b><span class="${un?'un':''}">${last?(last.f===0?'You: ':'')+esc(last.t):'Say hi to '+esc(u.name)}</span></span></button>`};
+ return [`${mark}<h2>Chats</h2></span>`,
+ `<p class="sec" style="margin-top:4px">Status of your connections</p><div class="stories"><button class="st" data-a="status"><span class="rw"><span class="ring" style="--r:${stCol(S.myStatus)}">${av(S.me,56)}</span><span class="add">${ic('plus',13)}</span></span><b>You</b><span>${esc(stTxt(S.myStatus)||'Set a status')}</span></button>
+ ${ms.map(u=>`<button class="st" data-a="openChat" data-v="${u.id}"><span class="ring" style="--r:${stCol(u.st)}">${av(u,56)}</span><b>${esc(u.name)}</b><span>${esc(stTxt(u.st)||'No status')}</span></button>`).join('')}</div>
+ ${ms.length?`<p class="sec">Private chats</p>${ms.map(row).join('')}`:`<div class="empty"><div class="blob">${ic('chat',30)}</div><h3 style="font-size:19px">No chats yet</h3><p class="mut">When you connect with someone, your private conversation appears here.</p><button class="btn" data-a="tab" data-v="connect">Find people</button></div>`}
+ <div class="note" style="margin-top:16px">${ic('lock',18)}<span>Chats are private between you and your connection. You can block or report from any chat.</span></div>`]}
+function openChat(id){const u=U(id);(S.chats[id]||[]).forEach(m=>delete m.un);if(!S.chats[id])S.chats[id]=[];
+ const p=$('#panel');p.innerHTML=`<div class="ch"><button class="ib" data-a="closeChat" aria-label="Back">${ic('back',22)}</button>${av(u,40)}<div class="t"><b>${esc(u.name)}, ${u.age}</b><span style="--d:${stCol(u.st)}"><i></i>${esc(stTxt(u.st)||'No status')}</span></div><button class="ib" data-a="chatMenu" data-v="${id}" aria-label="Options">${ic('dots',22)}</button></div>
+ <div class="note tip ${isMinor()?'pk':''}">${ic('shield',16)}<span>${isMinor()?'For your safety, meet only at programme activities, never alone.':'Meeting up? Choose a public place, tell someone you trust, or go together to a programme activity.'}</span></div>
+ <div class="msgs" id="msgs"></div><div class="comp"><input class="inp" id="msg" placeholder="Message ${esc(u.name)}…" autocomplete="off"><button class="ib" data-a="send" data-v="${id}" aria-label="Send">${ic('send',20)}</button></div>`;
+ p.classList.add('open');p.dataset.id=id;drawMsgs(id)}
+function drawMsgs(id){const b=$('#msgs');if(!b||$('#panel').dataset.id!==id)return;b.innerHTML=S.chats[id].map(m=>m.pend&&!m.t?'<div class="m"><span class="typing"><i></i><i></i><i></i></span></div>':`<div class="m${m.sys?' sys':m.f===0?' me':''}">${esc(m.t)}</div>`).join('');b.scrollTop=b.scrollHeight}
+let SMP=null;const getS=()=>SMP||(SMP=(window.claude&&window.claude.use)?window.claude.use('sample').catch(()=>null):Promise.resolve(null));
+let aiOff=false;
+function persona(u,id){const me=S.me,mn=isMinor();const hist=S.chats[id].filter(m=>!m.sys&&!m.pend).slice(-16).map(m=>(m.f===0?me.name:u.name)+': '+m.t).join('\n');
+ return `You are role-playing ${u.name}, ${u.age}, a fictional member of Reconnect, a moderated peer-support app for young people aged 15 to 39 who are going through chemotherapy in a day-oncology unit. It is a university class demo.\nYour profile: ${u.bio} Life stage: ${u.stage}. Interests: ${u.tags.join(', ')}. Looking for: ${u.looking}. Status today: ${stTxt(u.st)||'none'}.\nYou are chatting privately with ${me.name}, ${me.age}${me.stage?', '+me.stage:''}${me.tags.length?', who likes '+me.tags.join(', '):''}. You connected on the app.\nWrite ONLY ${u.name}'s next message: 1 to 3 short sentences, casual and natural texting style, warm, genuine, sometimes asking something back, consistent with your profile and the conversation so far. Do not start with your name. Use at most one emoji, often none. Reply in the same language ${me.name} writes in.\nRules: never give medical advice, doses or treatment opinions; suggest asking their nurse or care team instead. If ${me.name} mentions wanting to hurt themselves or being in danger, answer with care and encourage them to tell their care team or someone they trust now, or call 112. Keep everything respectful${mn?' and suitable for teenagers; you are both under 18':''}. If meeting up comes up, suggest a programme activity (Peer Circle, Film Evening, Games & Music Afternoon, Garden Walk, Prom) or a public place${mn?'; under-18s only meet at programme activities':''}.\n\nConversation so far:\n${hist}\n\n${u.name}'s next message:`}
+async function send(id){const i=$('#msg');const t=i.value.trim();if(!t)return;i.value='';S.chats[id].push({f:0,t});CTIME[id]='Now';drawMsgs(id);
+ const u=U(id);const r={f:1,t:'',pend:1};const fb=()=>smart(u,id,t);
+ await new Promise(res=>setTimeout(res,350));S.chats[id].push(r);drawMsgs(id);
+ const s=aiOff?null:await getS();
+ if(!s){await new Promise(res=>setTimeout(res,900+Math.min(1400,t.length*25)));r.t=fb()}
+ else{try{const out=await s(persona(u,id),{modelTier:'quick',cache:false,onText:({text})=>{r.t=text.replace(new RegExp('^'+u.name+':\\s*'),'');drawMsgs(id)}});r.t=(out.text||'').trim().replace(new RegExp('^'+u.name+':\\s*'),'')||fb()}
+  catch(e){if(e&&e.code==='not_granted')aiOff=true;r.t=(e&&e.text)||fb()}}
+ delete r.pend;drawMsgs(id)}
+
+/* profile */
+function profile(){const me=S.me,s=S.set;const nm=me.name+(me.sur&&!s.hideSur?' '+me.sur:'');
+ return [`${mark}<h2>Profile</h2></span><button class="ib" data-a="settings" aria-label="Settings">${ic('gear',22)}</button>`,
+ `<div class="pband">${av(me,92)}<h3>${esc(nm)}, ${me.age}</h3><span class="vf">${ic('shield',15)} ID verified · ${ic('pin',14)} ${esc(me.city)}${s.hideLoc?' area':', '+esc(me.area||'centre')}</span><button class="spill" data-a="status" style="--d:${stCol(S.myStatus)}"><i></i>${esc(stTxt(S.myStatus)||'Set your status')}</button></div>
+ ${s.rest?`<div class="rest">${ic('moon',20)}<span><b>Rest mode is on.</b> Your profile is hidden from Connect.</span></div>`:''}
+ <div class="pcard"><h4>About</h4><p>${esc(me.bio)}</p>${me.stage&&s.showStage?`<p class="small mut">Life stage: ${esc(me.stage)}</p>`:''}</div>
+ <div class="pcard"><h4>Interests</h4><div class="chips">${me.tags.length?me.tags.map(t=>`<span class="tag">${t}</span>`).join(''):'<span class="mut small">None yet</span>'}</div><h4 style="margin-top:6px">Looking for</h4><p><span class="tag p">${esc(me.looking)}</span></p></div>
+ <div class="menu"><button data-a="status"><span class="mi" style="color:${stCol(S.myStatus)}">${ic('sun',20)}</span><span class="t"><b>My status</b><span>Only your connections see it</span></span><span class="cv2">${ic('chev',18)}</span></button>
+ <button data-a="diary" data-row="diary"><span class="mi pk">${ic('book',20)}</span><span class="t"><b>My diary</b><span>Private · ${S.diary.length} entries</span></span><span class="cv2">${ic('chev',18)}</span></button>
+ <button data-a="resources"><span class="mi y">${ic('life',20)}</span><span class="t"><b>Resources & support</b><span>Nurses, psycho-oncology, wigs, contacts</span></span><span class="cv2">${ic('chev',18)}</span></button>
+ <button data-a="guidelines"><span class="mi n">${ic('shield',20)}</span><span class="t"><b>Safety & guidelines</b><span>How we keep Reconnect safe</span></span><span class="cv2">${ic('chev',18)}</span></button>
+ <button data-a="settings"><span class="mi">${ic('gear',20)}</span><span class="t"><b>Settings</b><span>Privacy, notifications, rest mode</span></span><span class="cv2">${ic('chev',18)}</span></button></div>
+ <p class="small mut" style="text-align:center;margin-top:16px">Reconnect prototype · sample data only</p>`]}
+
+function statusSheet(){const cur=S.myStatus;openSheet('My status',`<p class="mut small" style="margin-bottom:6px">Let your connections know how you are today. Only they can see it.</p>
+ ${Object.entries(STAT).filter(([k])=>k!=='custom').map(([k,v])=>`<button class="opt${cur&&cur.k===k?' sel':''}" data-a="setStatus" data-v="${k}" style="--d:${v.c}"><i class="dt2"></i><span class="t">${v.t}</span>${cur&&cur.k===k?ic('check',18):''}</button>`).join('')}
+ <p class="fsec">Write your own</p><div style="display:flex;gap:8px"><input class="inp" id="cst" maxlength="40" placeholder="e.g. Exams week, slow replies" value="${cur&&cur.k==='custom'?esc(cur.t):''}"><button class="btn" data-a="customStatus">Save</button></div>
+ ${cur?`<button class="btn ghost w" style="margin-top:14px" data-a="setStatus" data-v="">Clear status</button>`:''}`)}
+
+function diary(){const m=S.mood;const base=new Date(T0.getFullYear(),T0.getMonth()+S.calOff,1);const first=(base.getDay()+6)%7;const n=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();const today=iso(T0);
+ let cells='';for(let i=0;i<first;i++)cells+='<span></span>';
+ for(let d=1;d<=n;d++){const k=iso(new Date(base.getFullYear(),base.getMonth(),d,12));const e=S.diary.find(x=>x.d===k);cells+=`<span class="d${e?' has':''}${k===today?' td':''}">${e?face(e.m,28)+`<span>${d}</span>`:d}</span>`}
+ const list=[...S.diary].sort((a,b)=>a.d<b.d?1:-1);
+ openSheet('My diary',`<div class="lockline">${ic('lock',15)} Private. Only you can read your diary.</div>
+ <p style="font:600 15px var(--fd)">How are you today? <span class="mut" style="font-weight:400">${fmt(T0,{weekday:'long',day:'numeric',month:'long'})}</span></p>
+ <div class="moods">${MOODS.map((o,i)=>`<button class="${m===i?'on':''}" data-a="mood" data-v="${i}">${face(i,36)}${o.l}</button>`).join('')}</div>
+ <textarea class="inp" id="dtx" placeholder="Write anything: a thought, a small win, a hard moment…"></textarea>
+ <button class="btn w" style="margin-top:10px" data-a="saveDiary">Save entry</button>
+ <div class="calh"><button class="ib" data-a="cal" data-v="-1" aria-label="Previous month">${ic('back',18)}</button><b>${fmt(base,{month:'long',year:'numeric'})}</b><button class="ib" data-a="cal" data-v="1" aria-label="Next month">${ic('chev',18)}</button></div>
+ <div class="cal">${['M','T','W','T','F','S','S'].map(x=>`<span class="wd">${x}</span>`).join('')}${cells}</div>
+ <p class="fsec" style="margin-top:20px">Entries</p>${list.length?list.map(e=>`<div class="de">${face(e.m,36)}<div><b>${fmt(new Date(e.d+'T12:00'),{weekday:'short',day:'numeric',month:'short'})} · ${MOODS[e.m].l}</b><p>${esc(e.t)}</p></div></div>`).join(''):`<p class="mut small">Your entries will appear here.</p>`}`)}
+
+function resources(){const r=[['users','Your day-unit nurse','Ask at your next visit about appearance, intimacy or anything on your mind. Nurses are trained to talk about it.'],['life','Psycho-oncology support','Your care team can refer you to a psychologist if things feel heavy.'],['heart','Free wigs','Vouchers funded by donations, with a fitting in your first month of treatment.'],['sun','Self-compassion library','Short audio and video exercises, 5 to 10 minutes each.'],['book',isMinor()?'Health information for teens':'Fertility & sexual health','Age-appropriate information before and during treatment. Ask your team for a referral.'],['info','We Are All Pepe Foundation','123 456 789 · weareallpepe@gmail.com · www.weareallpepe.es']];
+ openSheet('Resources & support',r.map(([i,t,d])=>`<div class="res"><span class="ib">${ic(i,20)}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')+`<div class="urgent"><b>Need help now?</b> If you or someone else is in danger, call 112.</div><p class="small mut" style="margin-top:10px">Contact details are those of the programme leaflet (sample).</p>`)}
+function guidelines(){openSheet('Safety & guidelines',`<p class="gh" style="margin-top:6px">Community guidelines</p><ol class="rules"><li>Be kind. Everyone here is going through something.</li><li>No medical advice: share experiences, and leave treatment decisions to your team.</li><li>Respect privacy. What is shared here stays here.</li><li>No pressure. Nobody owes anyone a reply, a date or a meeting.</li><li>No ads, spam or selling.</li></ol>
+ <p class="gh">How we keep it safe</p><div class="res"><span class="ib">${ic('shield',20)}</span><div><b>Every profile is ID-verified</b><p>No account without an official ID document. This stops fake profiles.</p></div></div>
+ <div class="res"><span class="ib">${ic('lock',20)}</span><div><b>Protected under-18 space</b><p>People aged 15 to 17 only see others of 15 to 17 within two years of their age. Adults can never see or contact them.</p></div></div>
+ <div class="res"><span class="ib">${ic('flag',20)}</span><div><b>Block & report everywhere</b><p>On profiles, posts and chats. Moderators from the programme team review reports within 24 hours.</p></div></div>
+ <div class="res"><span class="ib">${ic('pin',20)}</span><div><b>Meeting in person</b><p>Choose public places, tell someone you trust, or meet at a programme activity. Under 18s meet only at programme activities.</p></div></div>`)}
+function settings(){const s=S.set;const row=(k,t,d)=>`<button class="opt" data-a="toggle" data-v="${k}"><span class="t">${t}<span>${d}</span></span><span class="sw${s[k]?' on':''}" data-sw="${k}"></span></button>`;
+ openSheet('Settings',`<p class="fsec" style="margin-top:4px">Privacy</p>${row('hideSur','Hide my surname','Only your first name is shown')}${row('hideLoc','Hide exact location','Show your area, never your address')}${row('showStage','Show my life stage','e.g. in treatment, in remission')}
+ <p class="fsec">Notifications</p>${row('gentle','Gentle notifications','A daily summary instead of every message')}${row('quiet','Quiet hours','No notifications from 22:00 to 9:00')}
+ <p class="fsec">Wellbeing</p>${row('rest','Rest mode','Pause your profile without losing anything')}
+ <p class="fsec">Account</p><button class="opt" data-a="soon"><span class="t">Edit profile</span>${ic('chev',18)}</button><button class="opt" data-a="soon"><span class="t">Language<span>English</span></span>${ic('chev',18)}</button><button class="opt"><span class="t">Identity<span>Verified</span></span>${ic('shield',18)}</button><button class="opt" data-a="guidelines"><span class="t">Help & guidelines</span>${ic('chev',18)}</button><button class="opt" data-a="restart" style="color:#c0244f"><span class="t">Log out and restart demo</span></button>`)}
+
+/* ---------- tour ---------- */
+const TOUR=[
+{tab:'home',sel:'[data-pid="pp"]',h:'Say it, even anonymously',p:'Pepe hasn\'t felt like going out since chemo started. On the community board he can share it with his name or, like here, anonymously. Others answer with support.'},
+{tab:'connect',sel:'.stack',h:'Meet people who get it',p:'He browses people of his age who know what treatment feels like, filtered by interests, life stage and age. Connecting is about friendship first.'},
+{tab:'acts',sel:'[data-id="film"]',h:'From chat to real life',p:'Pepe and Lucía, a new connection, join this week\'s Film Evening together. Activities come from the programme and are always optional.',pre:()=>{S.joined.film='lucia'}},
+{tab:'chats',sel:'.stories',h:'Tired today? Just say so',p:'After a session he sets his status to "Taking it easy today". Only his connections see it, so nobody feels ignored.'},
+{tab:'profile',sel:'[data-row="diary"]',h:'A private space just for him',p:'In his diary Pepe writes how he feels and picks a mood. Nobody else can read it, and he can look back on how far he has come.'}];
+function startTour(){fresh({...PEPE});S.matches=['lucia','marc','nadia','ivan'];S.chats=CHATS0();S.diary=DIARY0();S.myStatus={k:'easy'};S.posts.unshift({...PEPEPOST,cm:PEPEPOST.cm.map(c=>({...c}))});S.joined={circle:true};S.screen='app';S.ti=0;app();$('#tour').hidden=false;tourShow()}
+function tourShow(){const t=$('#tour'),st=TOUR[S.ti];
+ if(!st){t.innerHTML=`<div class="blk" style="background:rgba(6,30,34,.72)"></div><div class="tt final"><div class="pair" style="display:flex">${av(S.me,64)}<span class="av" style="--s:64px;--c:var(--pink);margin-left:-16px;box-shadow:0 0 0 4px #fff"><i class="s1"></i><b>+</b></span></div><h3>Now it's your turn</h3><p>That's Reconnect: a board to share, people who understand, activities to meet in person, and space for yourself.</p><button class="btn pink w" data-a="tourEnd" data-v="reg">Create my profile</button><button class="btn ghost w" data-a="tourEnd" data-v="pepe">Keep exploring as Pepe</button></div>`;return}
+ if(st.pre)st.pre();S.tab=st.tab;app();
+ requestAnimationFrame(()=>{const el=$(st.sel);const vw=$('#view');if(el&&vw){vw.scrollTop+=el.getBoundingClientRect().top-vw.getBoundingClientRect().top-Math.max(8,(vw.clientHeight-el.offsetHeight)/3)}
+  requestAnimationFrame(()=>{const tr=t.getBoundingClientRect(),r=el?el.getBoundingClientRect():null,pad=6;
+   const top=r?r.top-tr.top-pad:0,h=r?Math.min(r.height+pad*2,tr.height-110):0;
+   const below=tr.height-(top+h),above=top;const pos=below>=230?`top:${top+h+14}px`:above>=230?`bottom:${tr.height-top+14}px`:'bottom:16px';
+   t.innerHTML=`<div class="blk"></div>${r?`<div class="spot" style="left:${r.left-tr.left-pad}px;top:${top}px;width:${r.width+pad*2}px;height:${h}px"></div>`:''}
+   <div class="tt" style="${pos}"><div class="tp"><div class="pd">${TOUR.map((_,i)=>`<i class="${i<=S.ti?'on':''}"></i>`).join('')}</div><button class="sk" data-a="tourSkip">Skip</button></div>
+   <div class="who">${av(S.me,24)} Pepe, 20 · step ${S.ti+1} of ${TOUR.length}</div><h3>${st.h}</h3><p>${st.p}</p>
+   <div class="nx">${S.ti?`<button class="btn ghost" style="min-height:40px" data-a="tourPrev">Back</button>`:'<span></span>'}<button class="btn pink" style="min-height:40px" data-a="tourNext">${S.ti===TOUR.length-1?'Finish':'Next'}</button></div></div>`})})}
+
+/* ---------- actions ---------- */
+const A={
+startTour,
+startReg:()=>{S.screen='reg';S.reg={step:1,name:'',age:'',tags:[],looking:'Friendship',c:COL.teal,sh:Math.floor(Math.random()*3),ver:0};reg()},
+regBack:()=>{if(S.reg.step>1){S.reg.step--;reg()}else{S.screen='welcome';welcome()}},
+regNext:()=>{const r=S.reg;if(r.step===1){const a=parseInt(r.age,10);if(!r.name.trim()){r.err='Please add your first name.';return reg()}if(!(a>=15&&a<=39)){r.err='Reconnect is for people aged 15 to 39.';return reg()}r.err=''}r.step++;reg()},
+regTag:v=>{const t=S.reg.tags;t.includes(v)?t.splice(t.indexOf(v),1):t.push(v);reg()},
+regLook:v=>{S.reg.looking=v;reg()},
+regCol:v=>{S.reg.c=v;reg()},
+regPhoto:()=>toast('Photo upload is disabled in this prototype. Your avatar is used instead.'),
+verify:()=>{S.reg.ver=1;reg();setTimeout(()=>{if(S.screen==='reg'){S.reg.ver=2;reg()}},1500)},
+regDone:()=>{const r=S.reg;fresh({id:'me',name:r.name.trim(),age:parseInt(r.age,10),c:r.c,sh:r.sh,city:'Valencia',stage:'',bio:'New to Reconnect. Say hi!',tags:r.tags,looking:r.looking});S.screen='app';app();toast(`Welcome, ${S.me.name}. Your profile is verified.`)},
+tab:v=>{S.tab=v;closeSheet();app()},
+boardTag:v=>{S.boardTag=v;tab()},
+compose:v=>{if(v)S.cpTag=v;openSheet('New post',`<textarea class="inp" id="cp" maxlength="500" placeholder="What's on your mind?"></textarea>
+ <p class="fsec">Topic</p><div class="chips">${['Question','Vent','Win','Plans'].map(t=>`<button class="chip${S.cpTag===t?' on':''}" data-a="cpTag" data-v="${t}">${t}</button>`).join('')}</div>
+ <button class="opt" data-a="cpAnon" style="margin-top:10px"><span class="t">Post anonymously<span>Your name and picture are hidden from everyone</span></span><span class="sw${S.cpAnon?' on':''}" id="cpsw"></span></button>
+ <button class="btn w" style="margin-top:12px" data-a="post">Post to community</button><p class="small mut" style="margin-top:8px">Posts follow the community guidelines and may be reviewed by moderators.</p>`);setTimeout(()=>{const c=$('#cp');if(c)c.focus()},320)},
+cpTag:(v,el)=>{S.cpTag=v;el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el))},
+cpAnon:()=>{S.cpAnon=!S.cpAnon;$('#cpsw').classList.toggle('on',S.cpAnon)},
+post:()=>{const t=$('#cp').value.trim();if(!t){$('#cp').focus();return}S.posts.unshift({id:'p'+Date.now(),by:S.cpAnon?null:S.me.id,mine:true,tag:S.cpTag,time:'Just now',t,sup:0,rel:0,cm:[]});S.boardTag='All';closeSheet();S.tab='home';app();toast(S.cpAnon?'Posted anonymously':'Posted to the community')},
+react:(v,el)=>{const[id,k]=v.split('|');const p=S.posts.find(x=>x.id===id);const f=k==='sup'?'mys':'myr';p[f]=!p[f];p[k]+=p[f]?1:-1;el.classList.toggle('on',p[f]);el.querySelector('b').textContent=p[k]},
+comments:v=>{const p=S.posts.find(x=>x.id===v);const draw=()=>openSheet('Comments',`${p.cm.length?p.cm.map(c=>{const u=c.by?U(c.by):null;return `<div class="cm">${av(u,34)}<div><b>${esc(c.mine&&!c.anon?S.me.name:u?u.name:'Anonymous')}</b><small>${esc(c.time)}</small><p>${esc(c.t)}</p></div></div>`}).join(''):'<p class="mut" style="padding:10px 0">No comments yet. Be kind and be the first.</p>'}
+ <div style="display:flex;gap:8px;margin-top:12px"><input class="inp" id="cmi" placeholder="Write a supportive reply…" autocomplete="off"><button class="ib dark" data-a="addCm" data-v="${p.id}" aria-label="Send">${ic('send',18)}</button></div>
+ <label class="small mut" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cma"> Reply anonymously</label>`);draw()},
+addCm:v=>{const t=$('#cmi').value.trim();if(!t)return;const p=S.posts.find(x=>x.id===v);const an=$('#cma').checked;p.cm.push({by:an?null:S.me.id,mine:true,anon:an,t,time:'Just now'});A.comments(v);tab()},
+postMenu:v=>{const p=S.posts.find(x=>x.id===v);openSheet('Post options',p.mine?`<button class="opt" data-a="delPost" data-v="${v}" style="color:#c0244f">${ic('trash',20)}<span class="t">Delete my post</span></button>`:`<button class="opt" data-a="report" data-v="post">${ic('flag',20)}<span class="t">Report post<span>Moderators review it within 24 h</span></span></button><button class="opt" data-a="hidePost" data-v="${v}">${ic('ban',20)}<span class="t">Hide this post</span></button>`)},
+delPost:v=>{S.posts=S.posts.filter(p=>p.id!==v);closeSheet();tab();toast('Post deleted')},
+hidePost:v=>{S.posts=S.posts.filter(p=>p.id!==v);closeSheet();tab();toast('Post hidden from your board')},
+report:()=>openSheet('Report',`<p class="mut small" style="margin-bottom:6px">Why are you reporting this? It's anonymous.</p>${['Unkind or hurtful','Medical misinformation','Spam or advertising','Fake profile or wrong age','I am worried about this person','Something else'].map(r=>`<button class="opt" data-a="reported" data-v="${r}"><span class="t">${r}</span>${ic('chev',18)}</button>`).join('')}`),
+reported:v=>openSheet('Thanks for telling us',`<div class="empty"><div class="blob">${ic('shield',30)}</div><p>A moderator from the programme team will review it within 24 hours. The person won't know it was you.</p>${v==='I am worried about this person'?'<div class="urgent">If someone is in immediate danger, call 112.</div>':''}<button class="btn" data-a="closeSheet">Done</button></div>`),
+filters,
+fchip:(v,el)=>{const[k,t]=v.split('|');const a=S.f[k];a.includes(t)?a.splice(a.indexOf(t),1):a.push(t);el.classList.toggle('on')},
+fReset:()=>{const me=S.me,mn=isMinor();Object.assign(S.f,{min:mn?Math.max(15,me.age-2):18,max:mn?Math.min(17,me.age+2):39,tags:[],stage:[],plan:[],mode:[],langs:[],km:50});filters()},
+fApply:()=>{let a=+$('#fmin').value,b=+$('#fmax').value;if(a>b)[a,b]=[b,a];Object.assign(S.f,{min:a,max:b,km:+$('#fkm').value});closeSheet();tab(false)},
+swipe:v=>fly(v),
+deckReset:()=>{S.passed=[];tab()},
+cardMenu:v=>{const p=U(v);openSheet(p.name,`<button class="opt" data-a="report" data-v="profile">${ic('flag',20)}<span class="t">Report ${esc(p.name)}</span></button><button class="opt" data-a="blockCard" data-v="${v}" style="color:#c0244f">${ic('ban',20)}<span class="t">Block<span>They won't see you or appear again</span></span></button>`)},
+blockCard:v=>{S.passed.push(v);closeSheet();tab();toast('Blocked. They won\'t appear again.')},
+matchMsg:v=>{$('#match').hidden=true;S.tab='chats';app();openChat(v)},
+matchClose:()=>{$('#match').hidden=true},
+actType:v=>{S.actType=v;tab()},
+actAll:v=>{S.actAll=v==='1';tab()},
+actInfo:()=>openSheet('About activities',`<p>Activities are part of the We Are All Pepe 12-week programme in the day-oncology unit. They are grouped by age: <b>15 to 17</b> and <b>18 to 39</b>.</p><p class="mut" style="margin-top:10px">Only the weekly peer circle is recommended; everything else is optional. You can sign up here or through your nurse, and leave any activity whenever you need to.</p>`),
+join:v=>{S.joined[v]=true;tab();toast('You\'re in. We\'ll send a gentle reminder the day before.')},
+joinWith:v=>{const a=ACTS.find(x=>x.id===v);openSheet('Join with a match',`<p class="mut small" style="margin-bottom:6px">Choose who to invite to ${esc(a.title)}. They get a message in your chat.</p>${S.matches.map(U).filter(ageOk).map(u=>`<button class="opt" data-a="joinPick" data-v="${v}|${u.id}">${av(u,40)}<span class="t">${esc(u.name)}<span>${esc(stTxt(u.st)||'')}</span></span>${ic('chev',18)}</button>`).join('')}`)},
+joinPick:v=>{const[a,u]=v.split('|');S.joined[a]=u;const act=ACTS.find(x=>x.id===a);(S.chats[u]=S.chats[u]||[]).push({f:0,t:`I joined ${act.title}. Want to come with me?`});CTIME[u]='Now';closeSheet();tab();toast(`Invitation sent to ${U(u).name}`);inviteReply(u,act)},
+leave:v=>{delete S.joined[v];tab();toast('You left the activity. No problem at all.')},
+openChat:v=>openChat(v),
+closeChat:()=>{const p=$('#panel');p.classList.remove('open');p.dataset.id='';if(S.tab==='chats')app()},
+send:v=>send(v),
+chatMenu:v=>{const u=U(v);openSheet(u.name,`<button class="opt" data-a="mute">${ic('bell',20)}<span class="t">Mute notifications</span></button><button class="opt" data-a="report" data-v="chat">${ic('flag',20)}<span class="t">Report ${esc(u.name)}</span></button><button class="opt" data-a="blockAsk" data-v="${v}" style="color:#c0244f">${ic('ban',20)}<span class="t">Block ${esc(u.name)}</span></button>`)},
+mute:()=>{closeSheet();toast('Notifications muted for this chat')},
+blockAsk:v=>{const u=U(v);openSheet('Block '+u.name+'?',`<p>They won't be able to message you or see your profile, and they won't be told.</p><div style="display:flex;gap:8px;margin-top:16px"><button class="btn ghost w" data-a="closeSheet">Cancel</button><button class="btn w" style="background:#c0244f" data-a="block" data-v="${v}">Block</button></div>`)},
+block:v=>{S.matches=S.matches.filter(x=>x!==v);delete S.chats[v];closeSheet();A.closeChat();toast('Blocked')},
+status:()=>statusSheet(),
+setStatus:v=>{S.myStatus=v?{k:v}:null;closeSheet();tab();toast(v?'Status updated for your connections':'Status cleared')},
+customStatus:()=>{const t=$('#cst').value.trim();if(!t)return;S.myStatus={k:'custom',t};closeSheet();tab();toast('Status updated for your connections')},
+diary:()=>{S.mood=null;diary()},
+mood:(v,el)=>{S.mood=+v;el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===el))},
+saveDiary:()=>{const t=$('#dtx').value.trim();if(S.mood===null){toast('Pick how you feel first');return}S.diary=S.diary.filter(e=>e.d!==iso(T0));S.diary.push({d:iso(T0),m:S.mood,t:t||'(no words today)'});S.mood=null;S.calOff=0;diary();tab();toast('Saved to your private diary')},
+cal:v=>{const keep=$('#dtx').value;S.calOff+= +v;diary();$('#dtx').value=keep},
+resources,guidelines,settings,
+toggle:v=>{S.set[v]=!S.set[v];const sw=document.querySelector(`[data-sw="${v}"]`);if(sw)sw.classList.toggle('on',S.set[v]);tab();if(v==='rest')toast(S.set.rest?'Rest mode on. Take all the time you need.':'Welcome back. Your profile is visible again.')},
+soon:()=>toast('Not available in this prototype'),
+restart:()=>{closeSheet();$('#panel').classList.remove('open');S={screen:'welcome'};welcome()},
+closeSheet,
+tourNext:()=>{S.ti++;tourShow()},
+tourPrev:()=>{S.ti--;tourShow()},
+tourSkip:()=>{S.ti=TOUR.length;tourShow()},
+tourEnd:v=>{$('#tour').hidden=true;$('#tour').innerHTML='';if(v==='reg')A.startReg();else{S.tab='home';app();toast('Exploring as Pepe. Restart the demo from Settings.')}}};
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const f=A[t.dataset.a];if(f){e.preventDefault();f(t.dataset.v,t,e)}});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.f&&S.reg)S.reg[el.dataset.f]=el.value;const m={fmin:'fminv',fmax:'fmaxv',fkm:'fkmv'}[el.id];if(m)$('#'+m).textContent=el.value});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='msg')send($('#panel').dataset.id);else if(e.target.id==='cmi'){const b=document.querySelector('[data-a="addCm"]');if(b)A.addCm(b.dataset.v)}else if(e.target.id==='cst')A.customStatus()});
+const ck=()=>{const d=new Date();$('#clk').textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};ck();setInterval(ck,30000);
+welcome();
+}
+</script>
+
+</body>
+</html>
